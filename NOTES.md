@@ -466,6 +466,24 @@
 - Open: the first press no longer checks via Bitwig's action whether the arranger handles it (the arranger panel around the focus
   and a shown arranger view are still required); "Zoom to Fit Selection or Previous" still decides the time axis by itself.
 
+### Track height fits the arranger (0.4.0-dev.1)
+- Wish: the tall track always fits the arranger window, small or big, never higher than the visible area.
+- Findings (6.1.7, read only): `dwF.cBV()` = widget height, `rtK()` = width. Row step `buT.beI(dir)` =
+  `dYU.BBg(dYU.gPa() + 20*dir)` (BBg = absolute size). `buZ.beI(IZList)` flushes the layout (`drf.cIi()`) before scrolling,
+  so the row height should be fresh after a step (inferred). Visible height = `aGq.rcd()` (scroll view); row = shown `bDm` with `lIt()`.
+- Implementation: `HeightFit` (pure Java, tested): share = viewport / tracks, steps = floor((share - row height) / 20),
+  made steps remembered per track and undone on the way back; a minimum/maximum stop is measured and not counted.
+  Any problem on the first press -> old behaviour (40 steps). A clip click while zoomed fits again (after a window resize).
+- Open: no live refit while only the window is resized (would need a per-frame callback).
+
+### Width fits too (0.4.1-dev.1, user test in Bitwig 6.1.7 macOS: fits exactly)
+- `TimeFit`: arranger time axis = `aZJ.VsA().UIe()` (`dVg`) `.MgQ(mLC.beI)` (`dUD`). `dUD.Hqm()` = zoom to selection (`dxM.Anf()`
+  range -> `beI(start, end)` using the current viewport width). `dvJ.Bqk` = `dUD.JTf()` = restore the stored view if there is one,
+  else store and `Hqm()` -> not used any more for fitting. Save/restore: `af()` zoom, `VNw()` offset, `beI(zoom, true, false)`, `Gef(offset)`.
+- Runs 3 frames after the key press (frame clock), so hiding/showing the launcher is laid out first. Following refits the width
+  when the selected clips change.
+- Windows/Linux name check not run for 0.4.x (needs the map packs of BML 0.36.0-dev.17).
+
 ## Mod: pinned-tracks (Cubase "Divide Track List") – 0.1.0-dev.4 built; dev.1–dev.3 tested by the user
 
 Wish: chosen tracks stay fixed at the top of the arranger (own area under the ruler, divider), the rest scrolls below.

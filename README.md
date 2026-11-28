@@ -6,11 +6,11 @@ Small arranger mods for [Bitwig Studio](https://www.bitwig.com/) that run on [**
 |---|---|
 | [**Track Height Lock**](track-height-lock/README.md) | Lock the arranger height of chosen tracks so it can't be changed by accident. |
 | [**Track Spacer**](track-spacer/README.md) | Add an empty gap above or below tracks, like REAPER's "Insert spacer before/after tracks". No extra track is created. |
-| [**Zoom Toggle**](zoom-toggle/README.md) | One key hides the clip launcher, zooms to the selected clip and makes its track tall; press again to go back. |
+| [**Zoom Toggle**](zoom-toggle/README.md) | One key hides the clip launcher, zooms to the selected clip and fits its track to the arranger height; press again to go back. |
 | [**Timeline Wheel Zoom**](timeline-wheel-zoom/README.md) | Plain mouse wheel over the timeline ruler (arranger and detail editor / piano roll) zooms the time axis smoothly around the mouse. |
 | [**Pinned Tracks**](pinned-tracks/README.md) | Like Cubase's "Divide Track List": pinned tracks stay fixed at the top of the arranger, the rest scrolls below a thin divider. |
 
-All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). On Windows and Linux they pass BML's name check (versions: see each mod's README) but have not been tested in Bitwig.
+All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). On Windows and Linux they have not been tested in Bitwig; BML's name check is noted in each mod's README (not yet done for Zoom Toggle 0.4.x).
 
 ## Requirements
 
@@ -30,7 +30,7 @@ All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). O
 
 - **Track Height Lock:** right-click a track > *Lock / Unlock track height*. The track gets `#lock` in its comment and ` (L)` in its name and ignores all height changes. Not undoable; save to keep it.
 - **Track Spacer:** right-click a track > *Insert Spacer Before / After Tracks* or *Remove Spacer*. Stored as `#spacer-before` / `#spacer-after` (optionally `=30` for the size in px) in the comment. Not part of Undo; not copied when duplicating a track.
-- **Zoom Toggle:** assign a key to **Zoom to Fit Selection (Toggle)** in *Settings > Shortcuts*. It zooms to the selected clip, makes its track tall (following the selection) and goes back on the second press.
+- **Zoom Toggle:** assign a key to **Zoom to Fit Selection (Toggle)** in *Settings > Shortcuts*. It zooms to the selected clip, fits its track to the arranger height (following the selection) and goes back on the second press.
 - **Timeline Wheel Zoom:** turn the wheel over the ruler of the arranger or the detail editor (piano roll), no modifier needed. With Shift/Cmd/Alt/Ctrl held, the wheel behaves as before.
 - **Pinned Tracks:** right-click a top-level track > *Pin to Top* / *Unpin*. Stored as `#pin` in the comment; undoable. Pinned tracks sit between the ruler and the scrolling tracks in every arranger column (track headers, timeline, clip launcher), followed by a thin divider in the bar line colour and a 20 px gap. They can be reordered by drag and drop within the pinned area.
 

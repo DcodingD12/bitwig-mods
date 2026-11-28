@@ -18,7 +18,8 @@ import java.util.List;
  * The clip launcher shares its rows with the arranger, so a taller track would also make the launcher row tall.
  * That is why the launcher is hidden while zoomed. Arranger only: if the arranger isn't focused, nothing happens.
  * Bitwig's own actions are run on the focused widget, the way the controller API does it.
- * Only tracks with a selected clip become tall; with no clip selected the key does nothing.
+ * Only tracks with a selected clip become tall, as tall as fits into the visible arranger (HeightFit);
+ * with no clip selected the key does nothing.
  * While zoomed, the tall track follows the selected clips (SelectionFollower); going back then shrinks
  * exactly the tall tracks, not whatever is selected at that moment.
  * Names are Bitwig 6.1.7 (macOS).
@@ -26,7 +27,7 @@ import java.util.List;
 public final class ZoomToggleActions implements ActionProvider {
     private static final Bml.Mod MOD = Bml.mod("zoom-toggle");
 
-    /** Steps of "zoom in lane heights (selected)", each one makes the selected tracks taller. */
+    /** Fallback only (heights unreadable): this many steps of "zoom in lane heights (selected)" up and down. */
     static final int HEIGHT_STEPS = 40;
 
     private static boolean zoomed = false;
@@ -83,9 +84,14 @@ public final class ZoomToggleActions implements ActionProvider {
                 view.Bqk(false);                 // hide the clip launcher while zoomed
                 launcherHiddenByUs = true;
             }
-            boolean resized = zoomed
-                    ? shrinkThese != null && safeResize(view, shrinkThese, -HEIGHT_STEPS)
-                    : growThese != null && safeResize(view, growThese, HEIGHT_STEPS);
+            boolean resized;
+            if (zoomed) {
+                resized = SelectionFollower.fitting()
+                        ? safeRelease(view)
+                        : shrinkThese != null && safeResize(view, shrinkThese, -HEIGHT_STEPS);
+            } else {
+                resized = growThese != null && safeFit(view, growThese);
+            }
             if (!resized) {
                 if (!zoomed && growThese != null) {
                     // fallback: Bitwig's own action grows the selected tracks -> those are the tall ones
@@ -103,10 +109,17 @@ public final class ZoomToggleActions implements ActionProvider {
                     run(focused, heights);
                 }
             }
-            run(focused, aCZ.Or);                // arranger zoom to selection or previous (time axis)
+            boolean wasFitted = zoomed && TimeFit.active();
             if (zoomed && launcherHiddenByUs && view != null) {
                 view.Bqk(true);                  // show the clip launcher again
                 launcherHiddenByUs = false;
+            }
+            // Width: after the launcher change, so the zoom is computed from the final width (TimeFit waits
+            // for the layout). If the time axis can't be reached: Bitwig's own action, as before.
+            if (wasFitted) {
+                TimeFit.restore(view);
+            } else if (zoomed || !safeTimeFit(view)) {
+                run(focused, aCZ.Or);            // arranger zoom to selection or previous (time axis)
             }
             if (!zoomed && tallBefore != null) {
                 SelectionFollower.start(view, tallBefore); // from now on the tall track follows the selection
@@ -128,6 +141,34 @@ public final class ZoomToggleActions implements ActionProvider {
             return SelectionFollower.resize(view, tracks, steps);
         } catch (Throwable failure) {
             log("changing the track height failed, using Bitwig's own step", failure);
+            return false;
+        }
+    }
+
+    /** Fits these tracks into the arranger; false on any problem (then Bitwig's own action is used instead). */
+    private static boolean safeFit(aZJ view, List<Object> tracks) {
+        try {
+            return SelectionFollower.fit(view, tracks);
+        } catch (Throwable failure) {
+            log("fitting the track height failed, using Bitwig's own step", failure);
+            return false;
+        }
+    }
+
+    private static boolean safeTimeFit(aZJ view) {
+        try {
+            return TimeFit.fit(view);
+        } catch (Throwable failure) {
+            log("fitting the width failed, using Bitwig's own zoom", failure);
+            return false;
+        }
+    }
+
+    private static boolean safeRelease(aZJ view) {
+        try {
+            return SelectionFollower.release(view);
+        } catch (Throwable failure) {
+            log("restoring the track height failed", failure);
             return false;
         }
     }

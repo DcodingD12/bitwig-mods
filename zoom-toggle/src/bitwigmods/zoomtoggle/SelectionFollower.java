@@ -4,6 +4,7 @@ import bitwig.obf.BVS; // an arranger clip (note or audio)
 import bitwig.obf.aGq; // the arranger's track list widget (owns the selection model)
 import bitwig.obf.aZJ; // the arranger view
 import bitwig.obf.bkD; // the arranger selection model (selected tracks)
+import bitwig.obf.bDm; // one track row
 import bitwig.obf.buZ; // the widget with all track rows (Bitwig's "zoom lane heights" step lives here)
 import bitwig.obf.cxg; // an observable list (here: the selected clips)
 import bitwig.obf.oxD; // what a clip sits in (knows its track)
@@ -44,6 +45,11 @@ final class SelectionFollower implements loD, doe {
     private static cxg selection;  // the observable list of selected clips we listen to
     private static dsB clock;      // registered only while one step is waiting for the next frame
     private static boolean loggedFailure = false;
+    private static final HeightFit<Object> FIT = new HeightFit<>();
+    // Set between a successful first fit() and release(). Not FIT.active(): a row that already fits needs no
+    // step, and going back must still not run the fixed 40 steps on it.
+    private static boolean fitMode = false;
+    private static List<Object> fittedClips = List.of(); // the clips the view was last fitted to
 
     private SelectionFollower() {
     }
@@ -88,6 +94,7 @@ final class SelectionFollower implements loD, doe {
                 return;
             }
             STATE.start(tallTracks);
+            fittedClips = items(clips);
             view = arrangerView;
             selection = clips;
             selection.beI(INSTANCE);       // cxg.beI(loD) = add listener
@@ -132,6 +139,71 @@ final class SelectionFollower implements loD, doe {
             rows.beI(direction, true, tracks); // the same call Bitwig's action makes, with our list
         }
         return true;
+    }
+
+    /** Makes these tracks fill the visible arranger; false if heights can't be read (nothing changed then). */
+    static boolean fit(aZJ arrangerView, List<Object> tracks) {
+        HeightFit.Rows<Object> rows = rowAccess(arrangerView);
+        if (rows == null) {
+            return false;
+        }
+        if (!fitMode) {
+            FIT.clear(); // nothing of an earlier, broken zoom is undone later
+        }
+        boolean fitted = FIT.fit(tracks, rows);
+        fitMode |= fitted;
+        return fitted;
+    }
+
+    /** True while zoomed by fitting: going back and following then use fit() / release(). */
+    static boolean fitting() {
+        return fitMode;
+    }
+
+    /** Takes the fitted tracks back to their old height; false if the track rows weren't found. */
+    static boolean release(aZJ arrangerView) {
+        HeightFit.Rows<Object> rows = rowAccess(arrangerView);
+        fitMode = false;
+        if (rows == null) {
+            FIT.clear();
+            return false;
+        }
+        FIT.releaseAll(rows);
+        return true;
+    }
+
+    private static HeightFit.Rows<Object> rowAccess(aZJ arrangerView) {
+        buZ list = trackRows(arrangerView);
+        if (list == null) {
+            return null;
+        }
+        dwF scrolling = arrangerView.ocs().rcd(); // the visible part of the track list
+        dwF visible = scrolling != null ? scrolling : arrangerView.ocs();
+        return new HeightFit.Rows<Object>() {
+            @Override
+            public long viewport() {
+                return visible.vTn() ? visible.cBV() : 0; // cBV = widget height
+            }
+
+            @Override
+            @SuppressWarnings({"rawtypes", "unchecked"})
+            public long height(Object track) {
+                bDm[] found = new bDm[1];
+                Consumer first = widget -> {
+                    bDm row = (bDm) widget;
+                    if (found[0] == null && row.lIt() == track && row.vTn()) {
+                        found[0] = row;
+                    }
+                };
+                epr.beI(list, bDm.class, first);
+                return found[0] == null ? 0 : found[0].cBV();
+            }
+
+            @Override
+            public void step(Object track, int direction) {
+                list.beI(direction, true, List.of(track)); // Bitwig's own step; it also lays out and scrolls
+            }
+        };
     }
 
     // ---- selection listener (loD): only notes the change, the work waits for the next frame ----
@@ -184,6 +256,23 @@ final class SelectionFollower implements loD, doe {
             boolean usable = view != null && view.vTn() && selectedTracks(view) != null;
             List<Object> wanted = usable && selection != null ? clipTracks(selection) : List.of();
             FollowState.Step<Object> step = STATE.follow(wanted);
+            if (fitMode) {
+                // also with unchanged tracks: a clip click after resizing the window fits again
+                if (!wanted.isEmpty()) {
+                    STATE.begin();
+                    boolean fitted = fit(view, STATE.tall());
+                    STATE.finish();
+                    if (!fitted) {
+                        failed("track rows not found, height not adjusted", null);
+                    }
+                    List<Object> clips = items(selection);
+                    if (TimeFit.active() && !clips.equals(fittedClips)) {
+                        fittedClips = clips;
+                        TimeFit.fit(view); // other clips selected: their width must fit as well
+                    }
+                }
+                return;
+            }
             if (step.isEmpty()) {
                 return;
             }
@@ -214,11 +303,15 @@ final class SelectionFollower implements loD, doe {
 
     /** The tracks of the selected clips (each once); other selected objects are skipped. */
     private static List<Object> clipTracks(cxg clips) {
+        return FollowState.tracksOf(items(clips), SelectionFollower::trackOfClip);
+    }
+
+    private static List<Object> items(cxg list) {
         List<Object> items = new ArrayList<>();
-        for (int i = 0; i < clips.Gef(); i++) { // cxg.Gef() = size, Gef(int) = item
-            items.add(clips.Gef(i));
+        for (int i = 0; i < list.Gef(); i++) { // cxg.Gef() = size, Gef(int) = item
+            items.add(list.Gef(i));
         }
-        return FollowState.tracksOf(items, SelectionFollower::trackOfClip);
+        return items;
     }
 
     private static Object trackOfClip(Object item) {
