@@ -23,7 +23,7 @@ def refs(jar):
                     found.add((m.group(1), m.group(2).strip('"')))
     return found
 
-skip = ("java/", "bml/", "bitwigmods/", "[")
+skip = ("java/", "javax/", "bml/", "bitwigmods/", "[")
 cache = {}
 def declared(cls):
     if cls not in cache:

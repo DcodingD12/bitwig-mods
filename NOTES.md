@@ -9,7 +9,7 @@
 - Tests: `python3 -m unittest discover -s tools` (manifest script, translate_hooks), `sh tools/test-java.sh track-height-lock` (lock rule),
   `sh tools/test-java.sh track-spacer` (spacer tags + plan + copy rule), `sh tools/test-java.sh timeline-wheel-zoom`,
   `sh tools/test-java.sh zoom-toggle` (follow-the-selection state), `sh tools/test-java.sh pinned-tracks` (pin tag, divider colour),
-  `sh tools/test-java.sh knob-fine-wheel` (wheel steps),
+  `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh browser-preview-volume` (CC rule),
   `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes),
   `sh tools/probe-pinned.sh` (pinned-tracks: visibility rules, area layout, divider colour with Bitwig's real classes).
 - `build-mod.sh` only accepts mod folder names of `a-z 0-9 -` that contain a `mod.json` (checked before its `rm -rf`).
@@ -385,6 +385,20 @@
 - Build: 1 hook, remap 0 warnings, round trip OK, 38 names (new: `PYe`) OK on macOS 6.0–6.1.7; same 3 UNRESOLVED as 0.2.0 (known).
   Enum switch compiles to a plain `ordinal()` tableswitch (no extra class).
 - ZIP: `out/timeline-wheel-zoom-0.3.0-dev.1.zip` (0.2.1 ZIP still there). Not committed.
+- User test of 0.2.0: "no input". Bitwig log: first wait (before the KeyStep was replugged) got nothing, then
+  "learned CC 74 on channel 1" once, no error, no visible effect reported; after "forget" three waits got nothing.
+  Cause NOT found by reading the code.
+- 0.3.0: hook moved from `zRr.beI(III)` to `PuP.beI(LHub;)V` (all engine input; PuP hands it to the TOP receiver of a
+  stack: `zRr` controller port or `azK`), target = the clicked slider (`context.parameter()`), and the first 20 MIDI
+  messages / value changes after each "Map to Controller" are logged (`[browser-preview-volume]` in BitwigStudio.log).
+- User test of 0.3.0: no MIDI at all while waiting ("saw 0 MIDI messages" at `PuP.beI(LHub;)V`, hook verified in the
+  patched class). Engine input reaches Java only via `P2Z` (reader thread) -> `ohx` queue -> `usb.Anf()` -> `PuP.Gef()`.
+  Why nothing arrived is unknown.
+- 0.4.0: no MIDI hook any more. `MidiInputs` (plain `javax.sound.midi`, Bitwig's JVM has `libjsound`) reads all inputs
+  next to Bitwig; assignment = device + channel + CC.
+  Tested outside Bitwig with Bitwig's own JVM and a virtual CoreMIDI source: CC received with the device name; a source
+  created AFTER the first device query is never listed (JDK on macOS without a run loop) -> restart needed. The paragraph on `zRr`/`PuP` above is history.
+- User test of 0.4.0 (Bitwig 6.1.7 macOS): the slider moves with the controller.
 - Open (only checkable in Bitwig): that the wheel over the detail editor ruler really zooms smoothly around the mouse; that
   Cmd+wheel there did zoom before (same `MhB`, so expected); that the note area follows the ruler (shared model `ccv`); behaviour in the
   audio/automation modes and in the detail editor in a separate window / Edit layout; the wheel over the notes stays unchanged.
@@ -656,3 +670,40 @@ The official Controller API can't change the UI layout at all -> only possible a
   with the map packs of BML 0.36.0-dev.17 (only the `maps/` entries fetched from the release ZIPs, hashes OK);
   UNRESOLVED fields/classes checked by hand, all present.
 - Open (only checkable in Bitwig): hit area, direction (macOS natural scrolling), step size, undo grouping, automation write.
+
+## Mod: browser-preview-volume (MIDI CC for the browser's preview volume) – 0.8.0-dev.1 (user test in Bitwig 6.1.7 macOS: all good)
+- Wish: set the small volume slider of the browser's sample preview with a controller. Prototype.
+- Findings (6.1.7, read only): preview widget `aYu` (builder `Gef(Aut)`, attach `sCA(Aut)`); its slider is `apN` on
+  `Aut.fmw().np2().xDy().unz()` = a `Vne` volume (player's preview track). Player = `file_preview.bNN` (`Aut`).
+  The controller API has no preview volume.
+- Absolute set: `n2W.MgQ(D)` (normalized; `QCX.MgQ` -> `xdh.beI(D)`), `n2W.BBg(D)` adds. `eB.aT_()` is NOT the current
+  value (it ends in the default of the range atom).
+- Changes are posted with `Hvv.mEL().asyncExec` (UI thread), newest value wins. MIDI input: see 0.4.0 below.
+- Menu: the slider (`apN` < `apt`) already opens Bitwig's parameter menu (`apt.beI(dMt,..)` -> `apr.beI(gSD,dwF,dMt)`),
+  where the framework adds `Menu.PARAMETER`. "Map to Controller" / "Remove Controller Mapping" are visible only if
+  the parameter is a `Vne` and the widget sits inside `aYu`. No hook needed for the menu.
+  0.1.0 had the rows in the browser result menu (user wish: right-click on the slider itself).
+- Stored in `MOD.settings()` `midi_cc` (channel*128+cc). 1 hook (since 0.4.0), round trip OK, names OK on macOS 6.0-6.1.7. offline check not run (Windows/Linux name check: see below).
+- 0.5.0: the slider menu lists the mapping like Bitwig does. Bitwig's section = `awj.MgQ(dLW)` inside
+  `awj.beI(dLW,dwF)`; row = `dLW.beI(String, click, remove)` (`close.svg` button), heading =
+  `pOC(cRj.MgQ, "parameter_context_menu.controller_mappings_title", device)` (a plain String shows as empty text).
+  Hooks: ENTRY on both (widget noted in a ThreadLocal, row added if it sits inside `aYu`).
+- 0.5.0: the value is now set on the clicked slider AND on the volume of every connected preview player (0.4.0 log:
+  "same slider as the player's: false", so after a restart the visible one might not have followed).
+- User test of 0.5.0: the row shows as intended (screenshot).
+- 0.6.0 (user wish): "Map to Controller" moved under "Set To Default" -> added in the same `awj.MgQ` hook with
+  `dLW.beI(String, Runnable)`; "Remove Controller Mapping" dropped (the row has the x). Framework: Actions and Menus
+  no longer used (its rows only go to the bottom), so a menu hook of its own here on purpose.
+- 0.7.0 (user wish: Bitwig's waiting animation): it is the widget `dJK` (`MvA()` creates it, `dJE` animates itself),
+  which Bitwig's mapping overlay `bbG` puts on the target. Bitwig's own mapping excludes the preview player
+  (`bbV.MgQ`: false for `aYu`), so the mod adds its own `dJK` as a child of `aYu` (`dpb.iK_` lays out only its
+  content) at `bbG.iK_`'s spot; hidden with `t_(false)`. While waiting the menu offers "Stop Mapping".
+- 0.8.0 (user wish): the assignment is NOT stored any more (replaces "Stored in `MOD.settings()`" above and the
+  restart question): blank after every Bitwig start. Old `midi_cc` / `midi_device` settings are ignored.
+- User test of 0.8.0: everything as wanted.
+- Name check 0.8.0 Windows + Linux (2026-11-28): `tools/check_uses.py` OK (47 names) on 6.0, 6.0.11, 6.1, 6.1.1-6.1.4,
+  6.1.7 (map packs of BML 0.36.0-dev.17, same copies as for knob-fine-wheel); macOS the same incl. 6.0.11.
+  UNRESOLVED `cPM.FzB` (field) and `nfX.<init>` checked by hand: present in all packs.
+- `tools/make_uses.py` skips `javax/` like `java/` (needed for `javax.sound.midi`).
+- Open: Windows/Linux untested in Bitwig (Java MIDI may get no access to an input Bitwig holds: winmm / ALSA rawmidi);
+  undo / "modified" flag unchecked.
