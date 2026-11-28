@@ -1,0 +1,25 @@
+{
+  "manifest_version": 2,
+  "mod": {
+    "id": "knob-fine-wheel",
+    "name": "Devices: Knob Fine Wheel",
+    "area": "Devices",
+    "version": "0.4.0-dev.1",
+    "author": "Silent Orbit",
+    "description": "Mouse wheel over a device knob, volume fader or pan changes the value in small steps.",
+    "documentation": "readme"
+  },
+  "built_against": {
+    "bitwig_version": "6.1.4",
+    "platform": "macos",
+    "architecture": "universal"
+  },
+  "resources": {
+    "readme": {
+      "kind": "file",
+      "path": "README.md",
+      "media_type": "text/markdown"
+    }
+  },
+  "requires": []
+}

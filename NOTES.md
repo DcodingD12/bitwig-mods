@@ -9,6 +9,7 @@
 - Tests: `python3 -m unittest discover -s tools` (manifest script, translate_hooks), `sh tools/test-java.sh track-height-lock` (lock rule),
   `sh tools/test-java.sh track-spacer` (spacer tags + plan + copy rule), `sh tools/test-java.sh timeline-wheel-zoom`,
   `sh tools/test-java.sh zoom-toggle` (follow-the-selection state), `sh tools/test-java.sh pinned-tracks` (pin tag, divider colour),
+  `sh tools/test-java.sh knob-fine-wheel` (wheel steps),
   `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes),
   `sh tools/probe-pinned.sh` (pinned-tracks: visibility rules, area layout, divider colour with Bitwig's real classes).
 - `build-mod.sh` only accepts mod folder names of `a-z 0-9 -` that contain a `mod.json` (checked before its `rm -rf`).
@@ -625,3 +626,30 @@ The official Controller API can't change the UI layout at all -> only possible a
   rect 0,40,100,2 in the line colour, outer rect 0,42,100,20 in Grey 1, nothing under the content). The probe rebuilds the same
   structure itself (same calls, not the hook's code).
 - Untested in Bitwig: the look, the same height in all four columns, the gap disappearing on unpin.
+
+## Mod: knob-fine-wheel (mouse wheel over knobs, volume faders and pan) – 0.4.0-dev.1
+- Wish: wheel over the knob in a plug-in device's parameter list changes the value finely. Prototype.
+- Findings (6.1.7): panel `widget.core.device.adZ.ZRB(U3V)` = [header `apX`, list `BYh`]; list cells `OkW` -> `apX` per parameter.
+  `apX` > `apY` > `auB` (field `sCA` = knob widget `auE`) > `auC` > `awo` (value view: `mYH()` = `Wrh`, `dYz()` = assign state).
+  No class up to `dwF` overrides the wheel query. `Wrh.BBg(D)` = add normalized (as controller `incrementNormalized`),
+  `beI(false,true)`/`Gef(false,true)` = touch/release (as manual-mapping knob `bpb`). Device parameter `ogX.sCA(D)` clamps 0..1,
+  no snapping for stepped values. `eqw`: `beI()` Shift, `sCA()` Ctrl, `MgQ()` Cmd, `BBg()` Alt, `byf()` AltGr.
+- Hook `knob-wheel`: OVERRIDE_INSTEAD on `apX` for `dwF.beI(DDLmLC;Leqw;)Ldty;`; handler only inside the knob rectangle.
+  Steps in `WheelStep` (0.5 %, Shift 0.1 %; tested: `sh tools/test-java.sh knob-fine-wheel`).
+- Field is read as `((auB) entry).sCA` so make_uses/remap see the declaring class. UNRESOLVED fields `atr.Hnt`, `epi.cfM`
+  checked by hand (F rows present in all 6 packs). Build: 1 hook, round trip OK, names OK on macOS 6.0–6.1.7.
+- Offline check not run (needs asking).
+- 0.2.0-dev.1: user test of 0.1.0: VST3 parameter list works, knobs on native device panels did not (only `apX` was hooked).
+  Native panel knobs = panel item `aWc` -> decimal atom `G33`: view `apC` (knob field `sCA`), integer atom `hly` (only `Hmd`):
+  view `aqY` (knob field `wGt`), both `awo` subclasses with a `dOS` knob. Two more hooks (`device-knob-wheel`,
+  `device-number-knob-wheel`). `Hmd.sCA(D)` moves +-1 by the SIGN of the delta -> `StepCounter` (one step per notch).
+  Not covered: knobs bound without a value atom (`aWc`/`aPc` building `dOS` directly), sliders (`dOD`), number fields.
+- User test of 0.2.0: works (device knobs, VST3 list).
+- 0.3.0-dev.1 (track volume): arranger header `buQ` -> `aoS` (fader+meter, widget field `Bqk`) or `apN` (flat slider,
+  `buQ.beI(YCD)` = volume, `buQ.af(Z)` = pan); mixer/inspector -> `arA` (field `Bqk`). Volume value type = `Vne`
+  (`rdi.unz()`, only class `n`), pan = `tQG`. `apN` is generic -> hooked, but answers only for `mYH() instanceof Vne`.
+- User test of 0.3.0: volume works.
+- 0.4.0-dev.1 (pan): pan value = `tQG` (`rdi.Anf()`, class `P2i`); shown by `apN` (`buQ.af`, `byJ`) -> hook
+  `volume-pan-slider-wheel` accepts `Vne` or `tQG`; compact pan knob (`aXI`) is `apC`, already covered.
+  ZIP `out/knob-fine-wheel-0.4.0-dev.1.zip`.
+- Open (only checkable in Bitwig): hit area, direction (macOS natural scrolling), step size, undo grouping, automation write.
