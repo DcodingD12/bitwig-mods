@@ -497,7 +497,8 @@
   else store and `Hqm()` -> not used any more for fitting. Save/restore: `af()` zoom, `VNw()` offset, `beI(zoom, true, false)`, `Gef(offset)`.
 - Runs 3 frames after the key press (frame clock), so hiding/showing the launcher is laid out first. Following refits the width
   when the selected clips change.
-- Windows/Linux name check not run for 0.4.x (needs the map packs of BML 0.36.0-dev.17).
+- Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
+  two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
 
 ## Mod: pinned-tracks (Cubase "Divide Track List") – 0.1.0-dev.4 built; dev.1–dev.3 tested by the user
 

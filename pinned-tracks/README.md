@@ -49,16 +49,18 @@ with its tracks. Tracks inside a group, effect tracks and the master track can't
 ## Bitwig versions
 
 Written against Bitwig 6.1.4 names (macOS), like the other mods in this repository, so BML's map packs
-translate it to other versions. Checked offline against the map packs in BML 0.36.0-dev.13 (names only):
+translate it to other versions. Checked offline (names only):
 
-| Bitwig (macOS) | Available |
-|---|---|
-| 6.1.7 | yes (the target) |
-| 6.1.4 | yes (the reference build) |
-| 6.1.3, 6.1.2, 6.1.1, 6.1, 6.0 | no: one method the mod needs (the switch for the effect track section of a track list) doesn't exist there yet |
+| Bitwig | macOS | Windows | Linux |
+|---|---|---|---|
+| 6.0, 6.0.11, 6.1, 6.1.1, 6.1.2, 6.1.3 | not available | not available | not available |
+| 6.1.4 | reference build | name check passed | name check passed |
+| 6.1.7 | name check passed | name check passed | name check passed |
 
-Windows and Linux: the name check passed for Bitwig 6.1.4 and 6.1.7 (map packs of BML 0.36.0-dev.17), not for older versions.
-Not tested in Bitwig on either system.
+The name check only shows that every Bitwig name the mod uses exists in that version.
+**Not available** means that a name the mod needs doesn't exist in that version (here: the switch for
+the effect track section of a track list).
+**Not tested in Bitwig on Windows or Linux.**
 
 With **Zoom Toggle**, use version 0.3.1-dev.1 or newer (older versions could pick the pinned list instead of the scrolling one).
 
