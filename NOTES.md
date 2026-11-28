@@ -652,4 +652,7 @@ The official Controller API can't change the UI layout at all -> only possible a
 - 0.4.0-dev.1 (pan): pan value = `tQG` (`rdi.Anf()`, class `P2i`); shown by `apN` (`buQ.af`, `byJ`) -> hook
   `volume-pan-slider-wheel` accepts `Vne` or `tQG`; compact pan knob (`aXI`) is `apC`, already covered.
   ZIP `out/knob-fine-wheel-0.4.0-dev.1.zip`.
+- Name check 0.4.0 Windows + Linux (2026-11-28): `tools/check_uses.py` OK (44 names) on 6.0, 6.0.11, 6.1, 6.1.1-6.1.4, 6.1.7
+  with the map packs of BML 0.36.0-dev.17 (only the `maps/` entries fetched from the release ZIPs, hashes OK);
+  UNRESOLVED fields/classes checked by hand, all present.
 - Open (only checkable in Bitwig): hit area, direction (macOS natural scrolling), step size, undo grouping, automation write.

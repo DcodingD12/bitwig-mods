@@ -25,9 +25,19 @@ Move the mouse over the control and turn the wheel. No click needed.
 
 ## Bitwig versions
 
-- Works in Bitwig 6.1.7 on macOS (user tests: device knobs, parameter list, volume faders). Pan was added in 0.4.0.
-- BML's name check passes on macOS 6.0 – 6.1.7; only 6.1.7 has been tried in Bitwig.
-- Windows and Linux: not checked, not tested.
+Written against Bitwig 6.1.4 names (macOS), like the other mods in this repository, so BML's map packs
+translate it to other versions. Checked offline against the map packs in BML 0.36.0-dev.13 (names only):
+
+| Bitwig (macOS) | Available |
+|---|---|
+| 6.0, 6.1, 6.1.1, 6.1.2, 6.1.3, 6.1.7 | yes |
+| 6.1.4 | yes (the reference build) |
+
+Windows and Linux: the name check passed for Bitwig 6.0 to 6.1.7, including 6.0.11 (map packs of BML 0.36.0-dev.17).
+Not tested in Bitwig on either system.
+
+Tried in Bitwig only on 6.1.7 (macOS), by user tests: device knobs, parameter list and volume faders.
+Pan was added in 0.4.0.
 
 Needs [Patch Bay](https://github.com/shaboogen-dev/Patchbay) with BML. No framework needed.
 

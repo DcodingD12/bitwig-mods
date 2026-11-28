@@ -11,7 +11,7 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) that run on [**
 | [**Pinned Tracks**](pinned-tracks/README.md) | Like Cubase's "Divide Track List": pinned tracks stay fixed at the top of the arranger, the rest scrolls below a thin divider. |
 | [**Knob Fine Wheel**](knob-fine-wheel/README.md) | Mouse wheel over a device knob, a plug-in parameter knob, a track volume fader or pan changes the value in small steps. |
 
-All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). On Windows and Linux they have not been tested in Bitwig; BML's name check is noted in each mod's README (not yet done for Zoom Toggle 0.4.x and Knob Fine Wheel).
+All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). On Windows and Linux they have not been tested in Bitwig; BML's name check is noted in each mod's README (not yet done for Zoom Toggle 0.4.x).
 
 ## Requirements
 
