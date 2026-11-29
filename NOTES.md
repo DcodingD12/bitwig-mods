@@ -642,6 +642,12 @@ The official Controller API can't change the UI layout at all -> only possible a
   structure itself (same calls, not the hook's code).
 - Untested in Bitwig: the look, the same height in all four columns, the gap disappearing on unpin.
 
+### Name check 0.2.0-dev.6 Windows + Linux (2026-11-29)
+- Only `map.json` and `remap/macos-6.1.4__<platform>-*.tsv.gz` fetched from the BML 0.36.0-dev.17 release ZIPs (HTTP ranges),
+  file hashes found in each `map.json`. `tools/check_uses.py` with `build/pinned-tracks/translate/{uses.tsv,hooks-ref.json}`:
+  OK (211 names) on Windows and Linux 6.1.4 + 6.1.7; 6.1.1-6.1.3 and 6.1 miss `bAV.abo`, 6.0/6.0.11 also `dIN.Hnt`.
+- The 17 UNRESOLVED fields/constructors of make_uses.py: classes and fields present on macOS 6.1.7, Windows/Linux 6.1.4 + 6.1.7.
+
 ## Mod: knob-fine-wheel (mouse wheel over knobs, volume faders and pan) – 0.4.0-dev.1
 - Wish: wheel over the knob in a plug-in device's parameter list changes the value finely. Prototype.
 - Findings (6.1.7): panel `widget.core.device.adZ.ZRB(U3V)` = [header `apX`, list `BYh`]; list cells `OkW` -> `apX` per parameter.

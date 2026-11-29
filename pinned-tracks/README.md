@@ -91,14 +91,14 @@ translate it to other versions. Checked offline (names only):
 | Bitwig | macOS | Windows | Linux |
 |---|---|---|---|
 | 6.0, 6.0.11, 6.1, 6.1.1, 6.1.2, 6.1.3 | not available | not available | not available |
-| 6.1.4 | reference build | not rechecked for 0.2.0 | not rechecked for 0.2.0 |
-| 6.1.7 | name check passed | not rechecked for 0.2.0 | not rechecked for 0.2.0 |
+| 6.1.4 | reference build | name check passed | name check passed |
+| 6.1.7 | name check passed | name check passed | name check passed |
 
 The name check only shows that every Bitwig name the mod uses exists in that version.
 **Not available** means that a name the mod needs doesn't exist in that version (here: the switch for
 the effect track section of a track list).
-**Not tested in Bitwig on Windows or Linux.** 0.2.0 uses new Bitwig names; the Windows/Linux map packs used for the
-earlier check are not on this machine, so only macOS was checked again.
+Checked for 0.2.0-dev.6 with the map packs of BML 0.36.0-dev.17.
+**Not tested in Bitwig on Windows or Linux.**
 
 With **Zoom Toggle**, use version 0.3.1-dev.1 or newer (older versions could pick the pinned list instead of the scrolling one).
 
