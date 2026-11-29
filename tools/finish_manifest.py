@@ -56,6 +56,11 @@ def finish(source, hooks_json):
         hooks.append(out)
 
     classes = hooks_json.get("hook_classes", [])
+    # The manifest names ONE helper class, and BML calls every hook there. Hooks in a second class would
+    # build and pass the offline check, then fail in Bitwig with NoSuchMethodError.
+    others = {h["helper_class"] for h in hooks_json.get("hooks", []) if "helper_class" in h} - set(classes[:1])
+    if len(classes) > 1 or (classes and others):
+        raise ValueError("all @Hook methods must be in one class, found: " + ", ".join(sorted(set(classes) | others)))
     if classes:
         if "helper" in source and source["helper"].get("class") != classes[0]:
             raise ValueError("helper class in mod.json differs from the hook class")

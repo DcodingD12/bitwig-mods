@@ -51,6 +51,11 @@ class FinishManifestTest(unittest.TestCase):
         mod = finish({}, hooks)
         self.assertEqual(mod["opens"], ["a.b", "a.b-2"])
 
+    def test_hooks_in_two_classes_are_refused(self):
+        hooks = {"hook_classes": ["com.example.Hooks", "com.example.MoreHooks"], "hooks": []}
+        with self.assertRaises(ValueError):
+            finish({"manifest_version": 2}, hooks)
+
     def test_empty_hooks_still_has_targets_and_hooks(self):
         mod = finish({"mod": {"id": "x"}}, {"hooks": [], "access": []})
         self.assertEqual(mod["targets"], {})
