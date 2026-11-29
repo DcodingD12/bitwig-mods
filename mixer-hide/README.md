@@ -40,12 +40,14 @@ translate it to other versions. Checked offline (names only):
 
 | Bitwig | macOS | Windows | Linux |
 |---|---|---|---|
-| 6.0, 6.1, 6.1.1 | not available | not checked | not checked |
-| 6.1.2, 6.1.3 | name check passed | not checked | not checked |
-| 6.1.4 | reference build | not checked | not checked |
-| 6.1.7 | tested | not checked | not checked |
+| 6.0, 6.0.11 | not available | not available | not available |
+| 6.1, 6.1.1 | not available | name check passed | name check passed |
+| 6.1.2, 6.1.3 | name check passed | name check passed | name check passed |
+| 6.1.4 | reference build | name check passed | name check passed |
+| 6.1.7 | tested in Bitwig | name check passed | name check passed |
 
 The name check only shows that every Bitwig name the mod uses exists in that version.
-**Not available** means that a name the mod needs doesn't exist in that version.
-Checked for 0.3.1-dev.1 with the map packs of BML 0.36.0-dev.13.
-
+**Not available** means that a name the mod needs doesn't exist in that version (here: the call that marks the
+project as changed).
+Checked for 0.3.1-dev.1 with the map packs of BML 0.36.0-dev.17.
+**Not tested in Bitwig on Windows or Linux.**

@@ -911,4 +911,11 @@ The official Controller API can't change the UI layout at all -> only possible a
 - Fix: one hook class; guard + test in `finish_manifest.py`. Checked: all 9 calls from the patched classes into the mod
   resolve (javap on BML's prepared replacements; the same script reports 4 missing for 0.3.0), needed members are public
   there, tool tests + Java test, PREPARE_OK with all mods. NOT run in Bitwig.
-- User test of 0.3.1-dev.1 (2026-11-29): all working. Windows/Linux name check not run.
+- User test of 0.3.1-dev.1 (2026-11-29): all working.
+
+### Name check 0.3.1-dev.1, all platforms (2026-11-29)
+- macOS maps from the installed BML 0.36.0-dev.17; for Windows/Linux only `map.json` and
+  `remap/macos-6.1.4__<platform>-*.tsv.gz` fetched from the dev.17 release ZIPs (HTTP ranges), hashes found in `map.json`.
+- `tools/check_uses.py` (84 names): `AJH.Z1C` (`nhI`, mark as modified) missing on macOS 6.0-6.1.1 and on Windows/Linux
+  6.0 + 6.0.11; OK everywhere else. UNRESOLVED fields/classes checked by hand: present in all packs.
+

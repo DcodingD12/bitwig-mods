@@ -13,7 +13,7 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) that run on [**
 | [**Knob Fine Wheel**](knob-fine-wheel/README.md) | Mouse wheel over a device knob, a plug-in parameter knob, a track volume fader or pan changes the value in small steps. |
 | [**Browser Preview Volume**](browser-preview-volume/README.md) | Right-click the browser's preview volume slider and map it to a MIDI controller knob or fader, like a Bitwig mapping. |
 
-All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). On Windows and Linux they have not been tested in Bitwig; each mod's README has a table with the result of BML's name check per Bitwig version (Mixer: Hide Tracks is not yet checked for Windows and Linux).
+All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). On Windows and Linux they have not been tested in Bitwig; each mod's README has a table with the result of BML's name check per Bitwig version.
 
 ## Requirements
 
