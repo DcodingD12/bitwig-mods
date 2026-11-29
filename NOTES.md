@@ -500,7 +500,7 @@
 - Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
   two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
 
-## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.1 built (own scrolling, resizable, drop-to-pin); dev.1–dev.4 tested by the user
+## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.2 built; 0.2.0-dev.1 tested by the user (scroll bar and resizing had no effect)
 
 Wish: chosen tracks stay fixed at the top of the arranger (own area under the ruler, divider), the rest scrolls below.
 The official Controller API can't change the UI layout at all -> only possible as a BML UI patch.
@@ -747,3 +747,28 @@ The official Controller API can't change the UI layout at all -> only possible a
 - Untested in Bitwig: everything new. Main risks: dVg's own preferred height / scroll bar look; the wheel over a non-scrollable pinned area;
   whether the drag session reaches `PinDropBox` over the empty space (vs. the list stretched to the viewport); "dragged = selected";
   Bitwig's "scroll to track" for a pinned track (may scroll the lower area); a dragged height can only go back to natural by restarting.
+
+### 0.2.0-dev.2 (user test of 0.2.0-dev.1: only one scroll bar; dragging the boundary still made the last track taller)
+- Installed version checked by the main session (hash-equal, 29 hooks composed, no log entries). Causes found in code / with Bitwig's classes:
+  1. Resize (PROVEN with Bitwig's classes, probe 7b): handle size 5 px -> a press only starts the area's drag in the bottom 5 px of the
+     20 px gap (y 108-112 for rows 90 + 22). The visible boundary right under the last track (where the user grabbed, screenshot) is the
+     last row's own resize edge (its dYU, deepest widget) -> the track grew. Fix: `HANDLE_PX` = line + gap (22): line and gap respond.
+  2. No empty space even when dragging at the right spot (PROVEN, probe 7b): `dVg.nj_` = its content's max (`uzt()`), pinned rows have fixed
+     heights -> the scroll view never got taller than its rows; the line stayed under them, the extra height went below the gap.
+     Fix: scroll content = [rows, spacer `sCA(0)` + `dZl.MgQ(2^40)`] (appended: rows stay on top; natural height unchanged).
+  3. No second scroll bar (PROVEN in bytecode): `dVg` draws no scroll bar (`dVg.Gef(ijY)` paints only edge indicators when the model can
+     scroll, `dUD.GKF()`/`DYQ()`/`fBD()`). Bitwig's visible bar is a `dUo` built by `aZJ.Gef(uVN,Z,Z,Z,aZQ)`: `dUo.beI(mLC.Gef)`, `Bqk(true)`,
+     `beI(dVI GwM)`, `beI(JDx.Gef)`, laid over ALL columns with `dZo.beI(new dwF[] {LYs, bar})` (offset 733, only when `!GGt()`), so it spans
+     the full height incl. the pinned area. dev.1's "scroll bar like Bitwig's" assumption (via `dVg.Gef(Xit())`) was wrong.
+     Fix: timeline column (`aGm`): pinned scroll view -> `dZo[scroll, dUo(pinned model)]`; lower scroll view (Anf, at IvP #3) ->
+     `dZo[Anf, dUo(aZJ.wBT())]`; hooks `panel-build` (ENTRY aZJ.Gef) + `lower-bar-only` (REPLACE_CALL `dZo.beI([LdwF;)`, occ 1) drop Bitwig's
+     full-height bar only in a panel where our lower bar was built (columns are built before: aGq 189, aGa 309, aGm 332, aGf 358 < 733).
+     `dZo.beI(a, b)` compiles to another method -> always `new dwF[] {...}`. `dUo` and `dVg` need the running app (theme) -> not probe-able.
+- Also found while checking overloads: `Area.add` called `dYU.BBg(Object)` (boxed `Long`) instead of `BBg(long)` -> a kept height was never
+  applied to rebuilt areas. Fixed (`longValue()`); scanned all classes for Bitwig calls with Object parameters: none left.
+- `Class.getSimpleName()` in a log line made the round trip fail (BML's remapper routes reflection through its bridge) -> fixed names.
+- Logging (once per session each, `[pinned-tracks]` in BitwigStudio.log): area built per column (handle, own scroll bar), lower area bar,
+  global bar replaced, first drag (height), first drop-pin (selected / pinned).
+- Build: 31 hooks, round trip OK, 181 names OK on macOS 6.1.7, new field `Dgc.MRY` (JDx.Gef) checked in the map; no collision (566 hooks).
+- Only the user can check: the scroll bars' look and place (dUo needs the app), the wheel per area, dragging the line/gap, the empty space,
+  drop-to-pin, and that Bitwig's own bar is gone without side effects (e.g. overlays/tools palette).

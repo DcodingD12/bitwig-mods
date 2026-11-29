@@ -49,6 +49,10 @@ import bitwig.obf.dZS;  // vertical resize edge (OFF / TOP / BOTTOM)
 import bitwig.obf.doe;  // a callback that runs once per frame, before layout and painting
 import bitwig.obf.dre;  // one frame's time
 import bitwig.obf.dsB;  // Bitwig's frame clock
+import bitwig.obf.dUo;  // a visible scroll bar (aZJ builds the arranger's vertical one)
+import bitwig.obf.dZl;  // a spacer in a box (min / max size)
+import bitwig.obf.dZo;  // an overlay box (children on top of each other; Bitwig lays its scroll bar over the columns with it)
+import com.bitwig.base.geom.JDx; // alignment (Bitwig aligns its scroll bar with JDx.Gef)
 import bitwig.obf.HLP;  // a size hint (min / preferred / max)
 import bitwig.obf.NVD;  // a change listener
 import bitwig.obf.wQ1;  // a widget's natural sizes, given to a size hint
@@ -108,6 +112,12 @@ public final class PinnedTracksHooks {
     static final long GAP_PX = 20L;
     /** The pinned area can't be dragged smaller than this (line + gap + a bit of a track), logical pixels. */
     static final long MIN_AREA_PX = DIVIDER_PX + GAP_PX + 12L;
+    /**
+     * Height of the drag handle at the area's lower edge = line + gap, so dragging anywhere on the line or the gap
+     * resizes the area. 0.2.0-dev.1 used 5 px (as a track): checked with Bitwig's classes, only the bottom 5 px of the
+     * gap responded, and the visible boundary right under the last track is that track's own resize edge.
+     */
+    static final float HANDLE_PX = DIVIDER_PX + GAP_PX;
 
     private PinnedTracksHooks() {
     }
@@ -343,7 +353,58 @@ public final class PinnedTracksHooks {
                 build.main.showAll.beI((uB1) new ccS()); // AND of nothing = yes: pinned tracks show in the scrolling list again
             }
         }
-        box.IvP(scrollingList); // what Bitwig does
+        box.IvP(withLowerBar(build, scrollingList)); // what Bitwig does (+ the lower area's own scroll bar)
+    }
+
+    /**
+     * The timeline column's scrolling list with its own scroll bar laid over it (same dUo as Bitwig's, same model
+     * aZJ.wBT()), so the lower bar only covers the lower area. Bitwig's own bar over all columns is then left out
+     * (lower-bar-only), but only in a panel where this worked. Anything odd: Bitwig's list as it was.
+     */
+    private static dwF withLowerBar(Build build, dwF scrollingList) {
+        if (build == null || build.view == null || !(build.view instanceof aGm)) {
+            return scrollingList;
+        }
+        try {
+            if (build.panel.GGt()) {
+                return scrollingList; // Bitwig shows no bar in this panel
+            }
+            dwF over = dZo.beI(new dwF[] {scrollingList, scrollBar(build.panel.wBT())});
+            areaOf(build.panel, build.root).lowerBar = true;
+            logOnce("lower-bar", "lower area got its own scroll bar (timeline column)");
+            return over;
+        } catch (Throwable t) {
+            problem("could not add the lower area's scroll bar, Bitwig's bar stays", t);
+            return scrollingList;
+        }
+    }
+
+    // aZJ.Gef(uVN, Z, Z, Z, aZQ) lays its scroll bar over all columns: dZo.beI(new dwF[] {columns, bar}).
+    // With our own lower bar in this panel the overlay keeps only the columns.
+    private static final ThreadLocal<aZJ> PANEL_BUILD = new ThreadLocal<>();
+
+    @Hook(id = "panel-build", target = aZJ.class,
+            method = "Gef(Lcom/bitwig/flt/document/core/iface/uVN;ZZZLaZQ;)V", at = At.ENTRY)
+    public static void panelBuildStart(@This aZJ panel) {
+        PANEL_BUILD.set(panel);
+    }
+
+    @Hook(id = "lower-bar-only", target = aZJ.class,
+            method = "Gef(Lcom/bitwig/flt/document/core/iface/uVN;ZZZLaZQ;)V",
+            at = At.REPLACE_CALL, callOwner = dZo.class, call = "beI([LdwF;)LdZo;", occurrence = 1)
+    public static dZo columnsWithBar(dwF[] parts) {
+        try {
+            aZJ panel = PANEL_BUILD.get();
+            PANEL_BUILD.remove();
+            Area area = panel == null ? null : AREAS.get(panel);
+            if (area != null && area.lowerBar && parts != null && parts.length == 2) {
+                logOnce("global-bar", "arranger's full-height scroll bar replaced by the lower area's own bar");
+                return dZo.beI(new dwF[] {parts[0]}); // the columns without Bitwig's full-height bar
+            }
+        } catch (Throwable t) {
+            problem("could not check the arranger's scroll bar, it stays", t);
+        }
+        return dZo.beI(parts); // what Bitwig does
     }
 
     /**
@@ -367,7 +428,14 @@ public final class PinnedTracksHooks {
         ListInfo info = build.pinned;
         Area area = areaOf(build.panel, build.root);
 
-        dVg scroll = dVg.MgQ(build.pinnedContent);         // like aGj.sCA builds the scrolling list's view
+        // The scroll view's content: the pinned rows + a spacer that may grow without limit. A dVg is never taller than
+        // its content's max (dVg.nj_ = child max), and rows have fixed heights, so without it a dragged-taller area kept
+        // the line right under the rows and the extra height ended up below the gap (checked with Bitwig's classes).
+        dXL rowsAndRoom = dXL.sSO();
+        rowsAndRoom.IvP(build.pinnedContent);
+        dZl room = rowsAndRoom.sCA(0L);                    // appended (rows stay on top), 0 px at natural height ...
+        room.MgQ(1L << 40);                                // ... and can grow: the empty space below the pinned rows
+        dVg scroll = dVg.MgQ(rowsAndRoom);                 // like aGj.sCA builds the scrolling list's view
         scroll.wGt(false);                                 // no horizontal scrolling here (the lanes do it)
         scroll.PJ3(true);                                  // vertical scrolling
         scroll.ymo(false);
@@ -376,8 +444,21 @@ public final class PinnedTracksHooks {
         // false (probe-checked). Not called directly: Xit() has no row in BML's 6.1.4 name map.
         scroll.Gef(build.view instanceof aGq);
 
+        // dVg draws no scroll bar (only edge shadows); Bitwig's visible bar is a separate dUo that aZJ lays over the
+        // columns. The pinned area gets its own, in the timeline column (rightmost), laid over the pinned scroll view.
+        dwF scrollPart = scroll;
+        boolean ownBar = false;
+        if (build.view instanceof aGm && !build.panel.GGt()) { // aZJ shows its bar only when !GGt()
+            try {
+                scrollPart = dZo.beI(new dwF[] {scroll, scrollBar(area.model)}); // explicit array: dZo.beI(a, b) is another method
+                ownBar = true;
+            } catch (Throwable t) {
+                scrollPart = scroll;
+                problem("could not add the pinned area's scroll bar", t);
+            }
+        }
         dXL withLine = dXL.sSO();                          // top to bottom
-        withLine.IvP(scroll);
+        withLine.IvP(scrollPart);
         withLine.sCA(DIVIDER_PX);                          // a fixed spacer = the divider line
         egG colour;
         try {
@@ -397,7 +478,7 @@ public final class PinnedTracksHooks {
 
         dYU resizer = dYU.beI(dZS.sCA);                    // BOTTOM edge
         resizer.iMb(false);                                // no horizontal resizing
-        resizer.beI(5f);                                   // handle size, as a track's
+        resizer.beI(HANDLE_PX);                            // handle = the whole line + gap
         resizer.BCC(false);                                // vertical resizing off = natural height ...
         resizer.GwM(true);                                 // ... until the user drags the edge
         resizer.Hqm(false);                                // natural height while resizing is off
@@ -408,7 +489,47 @@ public final class PinnedTracksHooks {
         info.area = area;
 
         doI.beI(resizer.Afd(), info.anyShown);             // visible only while a pinned row is shown
+        String column = columnName(build.view);
+        logOnce("area-" + column, "pinned area built in column " + column
+                + ": resizable (handle " + (long) HANDLE_PX + " px), own scroll view"
+                + (ownBar ? " + own scroll bar" : "") + ", room below the rows");
         return resizer;
+    }
+
+    /** A readable name for the log (no reflection: BML rewrites Class.getSimpleName()). */
+    static String columnName(aGj view) {
+        if (view instanceof aGq) {
+            return "track headers";
+        }
+        if (view instanceof aGm) {
+            return "timeline";
+        }
+        if (view instanceof aGa) {
+            return "launcher slots";
+        }
+        return view instanceof aGf ? "launcher controls" : "other";
+    }
+
+    /** A vertical scroll bar exactly as aZJ builds the arranger's: dUo.beI(vertical), Bqk(true), model, JDx.Gef. */
+    static dUo scrollBar(dVI model) {
+        dUo bar = dUo.beI(mLC.Gef);
+        bar.Bqk(true);
+        bar.beI(model);
+        bar.beI(JDx.Gef);
+        return bar;
+    }
+
+    private static final Set<String> LOGGED = Collections.synchronizedSet(new java.util.HashSet<>());
+
+    /** One short line in Bitwig's log per key and session (for the user's test). */
+    static void logOnce(String key, String line) {
+        try {
+            if (LOGGED.add(key)) {
+                MOD.log(line);
+            }
+        } catch (Throwable ignored) {
+            // logging must never break anything
+        }
     }
 
     // ---- pinned area per arranger panel: scroll model, the four resizers, the height ----------------
@@ -417,6 +538,7 @@ public final class PinnedTracksHooks {
     static final class Area {
         final uVN root;
         final dUD model;
+        volatile boolean lowerBar;  // the timeline column's lower area got its own scroll bar
         private final List<WeakReference<dYU>> resizers = new ArrayList<>();
 
         Area(aZJ panel, uVN root) {
@@ -457,7 +579,7 @@ public final class PinnedTracksHooks {
             Long height = HEIGHTS.get(root);
             if (height != null) {
                 resizer.BCC(true);
-                resizer.BBg(height);
+                resizer.BBg(height.longValue()); // unboxed! BBg(Long) would pick dYU.BBg(Object) (an unrelated method)
             }
         }
 
@@ -553,7 +675,9 @@ public final class PinnedTracksHooks {
             try {
                 Area a = area.get();
                 if (a != null) {
-                    a.setHeight(PinRule.clampHeight(size, MIN_AREA_PX));
+                    long h = PinRule.clampHeight(size, MIN_AREA_PX);
+                    a.setHeight(h);
+                    logOnce("drag", "pinned area resized by dragging its edge (first: " + h + " px)");
                 }
             } catch (Throwable t) {
                 problem("could not resize the pinned area", t);
@@ -1038,7 +1162,8 @@ public final class PinnedTracksHooks {
                         tracks.add(t);
                     }
                 }
-                PinnedTracksActions.pinTracks(tracks);
+                int n = PinnedTracksActions.pinTracks(tracks);
+                logOnce("drop-pin", "tracks dropped onto the pinned area: " + tracks.size() + " selected, " + n + " pinned (first time)");
             } catch (Throwable t) {
                 problem("could not pin the dropped tracks", t);
             }

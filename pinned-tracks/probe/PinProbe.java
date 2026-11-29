@@ -40,6 +40,10 @@ import java.util.zip.ZipFile;
  * 7. (0.2.0) The resizable pinned area (dYU + the mod's height hint, same calls as the hook) next to a stretchable
  *    scrolling list: natural height = rows + line + gap (the list gets the rest), the edge handle is active, a dragged
  *    height is used (taller = empty space), never below the minimum.
+ * 7b. (0.2.0-dev.2) Mouse press on the area: with the handle = line + gap (22 px) a press on the line or the gap starts
+ *    the resize drag, a press on the pinned rows doesn't (dev.1 used 5 px: only the gap's bottom 5 px, proven here too).
+ *    With the growable spacer below the rows (inside the scroll view), a dragged-taller area grows the scroll part and the
+ *    line moves down; the rows stay on top (dev.1: the line stayed under the rows, the room went below the gap).
  * 8. (0.2.0) Bytecode facts the hook relies on: only aGq overrides Xit() (true), qaW() appears once in each drop
  *    method, dKm has exactly one abstract method.
  *
@@ -299,11 +303,35 @@ public final class PinProbe {
 
     /** dYU + height hint exactly as PinnedTracksHooks.pinnedArea / AreaHeight (constants 2 + 20, min 34). */
     private static long[] areaInBox(int mode) throws Exception {
+        return areaInBox(mode, 5f, false, 40);
+    }
+
+    static dYU lastResizer;
+    static dwF lastScrollPart;
+    static dwF lastWithLine;
+    static dwF lastRows;
+
+    /**
+     * mode 0 natural, 1 dragged to 300, 2 dragged to 5. The scroll view is not buildable without the app (dVg needs
+     * its theme), so it is stood in for by a box with dVg's sizes: rows with fixed height (min = pref = max) and, if
+     * room, the hook's growable spacer appended below them (dVg's max = its content's max).
+     */
+    private static long[] areaInBox(int mode, float handle, boolean room, long rowsHeight) throws Exception {
         dXL box5 = dXL.unz(1);                          // like aGj's box5
-        dXL rows = flex(10, 40, 100000);                // stands in for the scroll view around the pinned rows
+        dXL rowsOnly = flex(rowsHeight, rowsHeight, rowsHeight);
+        dXL scrollPart = dXL.sSO();
+        scrollPart.IvP(rowsOnly);
+        if (room) {
+            dZl roomSpacer = scrollPart.sCA(0L);        // as the hook: appended, 0 px, may grow
+            roomSpacer.MgQ(1L << 40);
+        }
+        dXL withLine = dXL.sSO();
+        withLine.IvP(scrollPart);
+        withLine.sCA(2L);
+        dXL rows = rowsOnly;
         dXL drop = dXL.sSO();
-        drop.IvP(rows);
-        drop.sCA(22L);                                  // line 2 + gap 20 (painting checked in paintArea)
+        drop.IvP(withLine);
+        drop.sCA(20L);                                  // gap 20 (line 2 above it; painting checked in paintArea)
         final dwF r = rows;
         probeUserSized = mode > 0;
         drop.Gef(new HLP() {
@@ -313,7 +341,7 @@ public final class PinProbe {
         });
         dYU resizer = dYU.beI(dZS.sCA);
         resizer.iMb(false);
-        resizer.beI(5f);
+        resizer.beI(handle);
         resizer.BCC(false);
         resizer.GwM(true);
         resizer.Hqm(false);
@@ -325,8 +353,16 @@ public final class PinProbe {
         box5.IvP(scrolling);
         box5.beI(0L, 0L, 100L, 1000L);
         call(box5, dXL.class, "iK_", new Class<?>[0]);
-        boolean handle = resizer.hdB() && drop.ohU() < drop.mSD(); // dYU.beI(eqx,...) needs both for the lower edge
-        return new long[] {laidOutHeight(resizer), laidOutHeight(scrolling), handle ? 1 : 0};
+        call(resizer, dYU.class, "iK_", new Class<?>[0]);
+        call(drop, dXL.class, "iK_", new Class<?>[0]);
+        call(withLine, dXL.class, "iK_", new Class<?>[0]);
+        call(scrollPart, dXL.class, "iK_", new Class<?>[0]);
+        lastResizer = resizer;
+        lastScrollPart = scrollPart;
+        lastWithLine = withLine;
+        lastRows = rowsOnly;
+        boolean handleOn = resizer.hdB() && drop.ohU() < drop.mSD(); // dYU.beI(eqx,...) needs both for the lower edge
+        return new long[] {laidOutHeight(resizer), laidOutHeight(scrolling), handleOn ? 1 : 0};
     }
 
     private static void resizableArea() throws Exception {
@@ -339,6 +375,38 @@ public final class PinProbe {
         check("edge handle still active", dragged[2] == 1);
         long[] tiny = areaInBox(2);
         same("never below the minimum", tiny[0], 34);
+
+        // 7b: where a press starts the drag (rows 90 px, line 90..92, gap 92..112)
+        same("dev.1 handle 5: only the gap's bottom", pressHits(5f), "108,110,111");
+        same("handle 22 = line + gap", pressHits(22f), "91,95,100,106,108,110,111");
+        // room below the rows
+        areaInBox(1, 22f, false, 90);
+        same("without room: scroll part stays at the rows' height", laidOutHeight(lastScrollPart), 90);
+        areaInBox(1, 22f, true, 90);
+        same("with room: scroll part grows (300 - 22)", laidOutHeight(lastScrollPart), 278);
+        same("with room: rows stay on top", (Long) call(lastRows, dwF.class, "KLw", new Class<?>[0]), 0);
+        same("with room: line at the bottom", laidOutHeight(lastWithLine) - 2, 278);
+        areaInBox(0, 22f, true, 90);
+        same("with room: natural height unchanged (90 + 22)", laidOutHeight(lastResizer), 112);
+    }
+
+    /** The y positions (of a sample) where a left press without modifiers makes the area's dYU start a drag. */
+    private static String pressHits(float handle) throws Exception {
+        areaInBox(0, handle, true, 90);
+        StringBuilder hits = new StringBuilder();
+        for (long y : new long[] {10, 85, 89, 91, 95, 100, 106, 108, 110, 111}) {
+            if (lastResizer.beI(eqx.beI, 50.0, (double) y, eqw.sCA, 1) != null) {
+                hits.append(hits.length() == 0 ? "" : ",").append(y);
+            }
+        }
+        return hits.toString();
+    }
+
+    private static void same(String what, String actual, String expected) {
+        if (!expected.equals(actual)) {
+            failures++;
+            System.out.println("FAIL: " + what + ": expected " + expected + " got " + actual);
+        }
     }
 
     private static void colour() {
