@@ -1,0 +1,38 @@
+{
+  "manifest_version": 2,
+  "mod": {
+    "id": "master-strip",
+    "name": "Mixer: Master Track Always Visible",
+    "area": "Mixer",
+    "version": "0.6.1-dev.1",
+    "author": "Silent Orbit",
+    "description": "Master track's mixer channel at the right edge of the window, with an on/off button.",
+    "documentation": "readme"
+  },
+  "built_against": {
+    "bitwig_version": "6.1.4",
+    "platform": "macos",
+    "architecture": "universal"
+  },
+  "resources": {
+    "readme": {
+      "kind": "file",
+      "path": "README.md",
+      "media_type": "text/markdown"
+    },
+    "master_strip": {
+      "kind": "file",
+      "path": "icons/master_strip.svg",
+      "media_type": "image/svg+xml"
+    }
+  },
+  "requires": [],
+  "registrations": [
+    {
+      "id": "actions",
+      "consumer": "action-menu-composition-framework",
+      "descriptor": "actions.properties",
+      "jar": "helper.jar"
+    }
+  ]
+}

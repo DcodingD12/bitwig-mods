@@ -11,6 +11,7 @@
   `sh tools/test-java.sh zoom-toggle` (follow-the-selection state), `sh tools/test-java.sh pinned-tracks` (pin tag, divider colour),
   `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh mixer-hide` (hide tag + eye click), `sh tools/test-java.sh browser-preview-volume` (CC rule),
   `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes),
+  `sh tools/test-java.sh master-strip` (fader height), `sh tools/probe-master.sh` (master-strip fader layout),
   `sh tools/probe-pinned.sh` (pinned-tracks: visibility rules, area layout, divider colour with Bitwig's real classes).
 - All `@Hook` methods of a mod must be in ONE class (the manifest's single helper class); `finish_manifest.py` refuses
   more. The offline check (PREPARE_OK) does NOT notice a hook call that points to a missing method.
@@ -444,7 +445,7 @@
 - First user test (track-selection version): following works, BUT it also followed a pure track selection (click on the
   track header / empty track row) and made tracks without clips tall. -> changed to follow the CLIP selection (below).
 
-### Follow the selected clips instead of the selected tracks (still 0.2.0-dev.1, NOT tested in Bitwig)
+### Follow the selected clips instead of the selected tracks (still 0.6.0-dev.1 built; 0.4.0 user test: clip slots gone, fader stayed small)
 - Wish: the tall track only changes when clips are selected; it becomes the track(s) of the selected clip(s).
   Only a track selected / click into empty space (no clips selected) = nothing changes.
 - Findings (6.1.7, read only):
@@ -467,7 +468,7 @@
   is no clip -> no change; whether the frame callback comes promptly; Z back after following: Bitwig's "zoom to fit selection or previous"
   decides the time axis; shrinking only (no grow) scrolls to the shrunk track; deleted tracks in the tall list are simply skipped.
 
-### First press: only tracks with a selected clip (still 0.2.0-dev.1, NOT tested in Bitwig)
+### First press: only tracks with a selected clip (still 0.6.0-dev.1 built; 0.4.0 user test: clip slots gone, fader stayed small)
 - User test of the clip-follow version: following on clip clicks works. Left over: a click into empty space selects a track
   (without a clip); Z then made THAT track tall, because the first press still ran `aCZ.Bqr` on the track selection.
 - Change (`ZoomToggleActions`): the first press reads the tracks of the selected clips (`SelectionFollower.selectedClipTracks`,
@@ -919,3 +920,72 @@ The official Controller API can't change the UI layout at all -> only possible a
 - `tools/check_uses.py` (84 names): `AJH.Z1C` (`nhI`, mark as modified) missing on macOS 6.0-6.1.1 and on Windows/Linux
   6.0 + 6.0.11; OK everywhere else. UNRESOLVED fields/classes checked by hand: present in all packs.
 
+
+## Mod: master-strip (master track's mixer channel always at the right edge) – 0.6.1-dev.1 built (NOT tested in Bitwig); 0.6.0 user test (6.1.7 macOS): good
+- Wish (2026-11-29): like REAPER's master track: the master channel permanently at the far right, over the full height.
+- Findings (6.1.7): a mixer panel `bai` = [row[track columns `zzi` (`bEy`), master column `Gak` (`bEk`: effects + master)],
+  scroll bar row]. `aCZ.H_()` builds a window: toolbar, `alC.sCA(aCZ)` (profile's main content), bottom bar.
+  Every track list adds effect tracks with `bCg.beI(cxg)` in `bCf.Gef(uVN,aZD)`.
+- Implementation (2 hooks): REPLACE_CALL `alC.sCA` -> [content, second `bai` (project group `fLj.GwM()`, layout node =
+  the Mix mode's `alj`, so the sections follow that mixer)]; track columns and scroll bar row hidden after building;
+  REPLACE_CALL `bCg.beI(cxg)` adds no effect tracks in that panel.
+- PITFALL: patching `bai.Gef` itself (ENTRY / REPLACE_CALL) gives `ClassFormatError: StackMapTable ... bad offset for
+  Uninitialized` in BML 0.36.0-dev.13's deep verify -> change the finished widgets instead.
+- Checks: build + round trip OK, names OK macOS 6.0-6.1.7, offline check on a COPY of BML with the enabled mods and this
+  repo's mods PREPARE_OK. NOT run in Bitwig.
+- Found in the same check: pinned-tracks 0.2.0-dev.6 conflicts with compact-expanded-groups (both REPLACE_CALL
+  `aZD.XzC()` in `aZD.beI(ijY,OUi)`): BML refuses to prepare with both enabled.
+- Open (only in Bitwig): the strip appears with usable width and full height; effect tracks really gone (also the column's
+  header list `bAI`); sections follow the Mix mixer; other display profiles; no side effects of a second mixer (selection,
+  drag and drop, controller "show in mixer"); toggle to hide it.
+
+### 0.2.0-dev.1 (wish: on/off only by an icon in the bottom bar; icon "C" = fader above an M)
+- Third hook: REPLACE_CALL `alC.Gef(aCZ)` in `aCZ.frp()` (right icon group of the bottom bar) -> [button, group].
+  Button set up like mixer-hide's eye; lit = shown. State is shared by all windows, starts shown, not saved.
+- Icon served by Actions and Menus: a menu-only action with an always-false `visibleWhen` (never reachable) only
+  registers `bml-mod-icons/master-strip/master_strip.svg`. So the mod now needs the framework.
+- Checks: build + round trip, names macOS 6.0-6.1.7, offline check on a BML copy PREPARE_OK (without pinned-tracks).
+
+### 0.3.0-dev.1 (user test of 0.2.0: strip shows every track; icon sits higher than Bitwig's)
+- Correction: `bai.zzi` is NOT the scrolling track area. The tracks are in the lists next to it (`bCf`, main tracks
+  added by `bCh.beI(cxg)` in `bCf.Gef`). Now skipped like the effect tracks; the lists' "add track" area `wLf` is
+  hidden after building and after `bCf.fBD()` (which shows it again). 5 hooks.
+- Icon: row built like Bitwig's bar groups (`dXL.fpX()` + `unz(0.5f)` = vertically centred), glyph 13 px high (was 17).
+- Checks: build, round trip, names macOS 6.0-6.1.7, offline check PREPARE_OK. NOT run in Bitwig.
+
+### 0.4.0-dev.1 (wish: tall fader like REAPER, no clip slot blocks in the master channel)
+- Mixer strip layout `bEG`: vertical slots with weights; BBg slot = clip launcher (condition `bai.raV()` AND `cov`),
+  Bqk slot = big meters (`bai.ERa()` AND NOT clip), `gNZ` = volume section (weight 2, height `bai.wBT()` =
+  nFU(120/160, 480): Bitwig caps the fader at 480 px).
+- In the strip only: `raV`/`ERa` rebound to `new m32()` (always no), `panel.Gak.gNZ` gets a height rule without upper
+  limit. The main mixer and its saved settings are untouched.
+- Checks: build, round trip, names macOS 6.0-6.1.7, offline check PREPARE_OK, field access checked in the prepared
+  classes. NOT run in Bitwig: whether the fader and meter really stretch past 480 px.
+
+### 0.5.0-dev.1 (user test of 0.4.0: fader still small; wish: drag it taller, wider channel)
+- Layout facts (probed): the float in `dXL.beI(widget, f)` / `dXK.beI(widget, f)` is the child's share of free height
+  (0 = stays at min), capped at its max. `drZ` size groups combine members' rules (max of mins, MIN of maxes):
+  `bai.wtb()` ties the volume section to the hidden side's one (`bEC`, max 360, Bitwig's `fader_height` resizer).
+- Strip: WRAP_RETURN `bEl.iMb()` puts the volume section in a `dYU` (TOP edge, 8 px grip); after building it leaves
+  the `wtb` group, gets weight 100 and a height rule (default 520, dragged value, shrinks with the window; content
+  max open so the drag isn't clamped). Height shared by all windows, not saved.
+- Width: REPLACE_CALL on the static `bxe.beI(widget, track, edge, width)` -> in the strip no per-track resizer,
+  cell width 170.
+- Checks: Java test, `sh tools/probe-master.sh` (heights with Bitwig's classes), build, names macOS 6.0-6.1.7, offline.
+  NOT run in Bitwig: real drag, whether meter/fader and pan stretch with height and width.
+
+### 0.6.0-dev.1 (wish: wider metering that goes with the master fader)
+- Volume cell: `bAS` -> `bEQ` = [value display, divider, `arA`]; `arA` holds `arD` (fader band, at most 32 px, filled
+  up to the level) with the scale+meter `awB`; channel bars `aFL` share the width `awB.zzi()`, set once by
+  `awB.MgQ(13)` in `arD.Gef(VPu,MMx,Z,Pb1)`.
+- REPLACE_CALL there: 40 for the strip. Checks: build, names, offline. NOT run in Bitwig.
+
+### 0.6.1-dev.1 + name check all platforms (2026-11-29)
+- BUG found by checking the UNRESOLVED names: `bai.wtb()` has no row in BML's macOS 6.1.7 map, so the translated mod
+  kept the 6.1.7 name: fine on 6.1.7, `NoSuchMethodError` (no strip) elsewhere. `check_uses.py` reports USES_OK anyway,
+  because unresolved names aren't in uses.tsv -> ALWAYS check every UNRESOLVED method against the map packs.
+- Fix: no getter. REPLACE_CALL on the 5th `drZ.beI(dwF)` in `bEG.beI(uVN,bai,bEJ,Z)` (the volume section's): the strip's
+  section never joins the size group. 9 hooks.
+- Checks: Java test, probe-master, build, offline PREPARE_OK. Names OK on macOS 6.0-6.1.7 and Windows/Linux 6.0-6.1.7
+  (maps of BML 0.36.0-dev.17; Windows/Linux packs reused from the earlier download, hashes found in each map.json);
+  all remaining UNRESOLVED fields/classes present in all packs.
