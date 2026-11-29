@@ -50,6 +50,10 @@ import java.util.zip.ZipFile;
  *    at full height (its old look); with values both bars get real size at the right place (stand-ins for dUo, which
  *    needs the running app). Also: Bitwig's Dix is only a minimum (its max stays the widget's own), the mod's
  *    FixedHeight-like hint really fixes the height.
+ * 7d. (0.2.0-dev.4) The self-placing bar layer (as the hook's BarLayer: a dXL whose layout first runs Bitwig's box
+ *    layout and then sets both bars' rectangles itself, like dUr.iK_), inside aZJ's overlay next to the columns:
+ *    the bars end up exactly along the pinned and the lower scroll view; without a pinned area Bitwig's bar gets the
+ *    full height. Stand-ins for dUo; the layer is a copy of the hook's logic.
  * 8. (0.2.0) Bytecode facts the hook relies on: only aGq overrides Xit() (true), qaW() appears once in each drop
  *    method, dKm has exactly one abstract method.
  *
@@ -100,6 +104,7 @@ public final class PinProbe {
         paintArea();
         resizableArea();
         scrollBarColumn();
+        barLayer();
         colour();
         columns(args.length > 0 ? args[0] : null, args.length > 1 ? args[1] : null);
         if (failures > 0) {
@@ -468,6 +473,90 @@ public final class PinProbe {
         box.beI(0L, 0L, 10L, 300L);
         call(box, dXL.class, "iK_", new Class<?>[0]);
         check("Dix is only a minimum (not a fixed height)", laidOutHeight(holder) != 80);
+    }
+
+    /** Copy of PinnedTracksHooks.BarLayer's logic (the probe can't load the mod's classes). */
+    static final class LayerCopy extends dXL {
+        dwF columns, pinnedBar, bitwigBar, pinnedScroll, lowerScroll;
+        boolean pinnedShown;
+
+        @Override
+        protected void iK_() {
+            super.iK_();
+            long w = rtK(), h = cBV();
+            long py = -1, ph = 0, ly = -1;
+            if (pinnedShown) {
+                py = yInCopy(columns, pinnedScroll);
+                ph = pinnedScroll.cBV();
+                ly = yInCopy(columns, lowerScroll);
+            }
+            if (py >= 0 && ph > 0 && ly >= py + ph && ly < h) {
+                pinnedBar.beI(0L, py, w, ph);
+                bitwigBar.beI(0L, ly, w, h - ly);
+            } else {
+                pinnedBar.beI(0L, 0L, 0L, 0L);
+                bitwigBar.beI(0L, 0L, w, h);
+            }
+        }
+    }
+
+    static long yInCopy(dwF ancestor, dwF widget) {
+        long y = 0;
+        for (dwF w = widget; w != null; w = w.oRH()) {
+            if (w == ancestor) {
+                return y;
+            }
+            y += w.KLw();
+        }
+        return -1;
+    }
+
+    private static long[] layerCase(boolean pinnedShown) throws Exception {
+        dXL columns = dXL.sSO();                              // the columns, with the timeline's two scroll views
+        dZl rulerAndGlobal = columns.sCA(30L);
+        rulerAndGlobal.MgQ(30L);
+        dXL pinnedScroll = sized(600, 80, 80, 80);
+        columns.IvP(pinnedScroll);
+        dZl lineGap = columns.sCA(22L);
+        lineGap.MgQ(22L);
+        dXL lowerScroll = sized(600, 10, 400, 100000);
+        columns.IvP(lowerScroll);
+        dXL pinnedBar = sized(12, 10, 100, 1L << 40);
+        dXL bitwigBar = sized(12, 10, 100, 1L << 40);
+        LayerCopy layer = new LayerCopy();
+        call(layer, dXL.class, "MgQ", new Class<?>[] {mLC.class}, mLC.Gef);
+        call(layer, dwF.class, "H_", new Class<?>[0]);
+        layer.columns = columns;
+        layer.pinnedBar = pinnedBar;
+        layer.bitwigBar = bitwigBar;
+        layer.pinnedScroll = pinnedScroll;
+        layer.lowerScroll = lowerScroll;
+        layer.pinnedShown = pinnedShown;
+        layer.IvP(pinnedBar);
+        layer.IvP(bitwigBar);
+        layer.beI(JDx.Gef);
+        dZo over = dZo.beI(new dwF[] {columns, layer});
+        over.beI(0L, 0L, 600L, 300L);
+        call(over, dZo.class, "iK_", new Class<?>[0]);
+        call(columns, dXL.class, "iK_", new Class<?>[0]);
+        call(layer, dXL.class, "iK_", new Class<?>[0]); // the layer's own layout (after the columns')
+        return new long[] {pos(layer, "um"), pos(layer, "rtK"), pos(pinnedBar, "KLw"), laidOutHeight(pinnedBar),
+                pos(bitwigBar, "KLw"), laidOutHeight(bitwigBar), pos(pinnedBar, "rtK")};
+    }
+
+    private static void barLayer() throws Exception {
+        long[] split = layerCase(true);
+        same("layer at the right edge", split[0], 588);
+        same("layer as wide as a bar", split[1], 12);
+        same("pinned bar along the pinned scroll view (y)", split[2], 30);
+        same("pinned bar along the pinned scroll view (h)", split[3], 80);
+        same("pinned bar has the bar's width", split[6], 12);
+        same("arranger's bar starts at the lower scroll view", split[4], 132);
+        same("arranger's bar down to the bottom", split[5], 168);
+        long[] none = layerCase(false);
+        same("no pinned area: arranger's bar from the top", none[4], 0);
+        same("no pinned area: arranger's bar full height", none[5], 300);
+        same("no pinned area: pinned bar 0 px", none[3], 0);
     }
 
     /** The y positions (of a sample) where a left press without modifiers makes the area's dYU start a drag. */

@@ -20,7 +20,9 @@ import bitwig.obf.bDO;  // track list of the launcher's clip slot grid
 import bitwig.obf.bdo;  // which part of the launcher column a bCs list shows
 import bitwig.obf.OUi;  // where a dragged item would go (drop target info)
 import bitwig.obf.aaq;  // what is being dragged
+import bitwig.obf.buZ;  // the arranger's track list widget (header column)
 import bitwig.obf.ccS;  // yes/no: ALL of its values are yes
+import com.bitwig.flt.document.core.iface.clipboard.track.TrackInsertionPoint; // where dragged tracks would go
 import bitwig.obf.dKT;  // a drag position
 import bitwig.obf.dKY;  // a drop
 import bitwig.obf.dKk;  // Bitwig's drag & drop session (asks the widget under the mouse where to drop)
@@ -369,12 +371,11 @@ public final class PinnedTracksHooks {
     }
 
     // aZJ.Gef(uVN, Z, Z, Z, aZQ) lays its vertical scroll bar (dUo, aligned RIGHT) over all columns:
-    // dZo.beI(new dwF[] {columns, bar}). Here the bar is replaced by a column aligned the same way:
-    //   [spacer top, holder (fixed height) with the pinned area's bar, spacer, Bitwig's own bar (takes the rest)]
-    // Checked with Bitwig's classes (stand-ins for dUo, which needs the running app): all 0 = Bitwig's bar at full
-    // height exactly as before; with values the pinned bar sits at [top, top + h] and Bitwig's bar below. The values
-    // come from the timeline column's two scroll views after layout (Area.updateBars, a few frames after a change).
-    // Until then, without a pinned area, or if anything fails: all 0 = Bitwig's own look.
+    // dZo.beI(new dwF[] {columns, bar}). Here the bar is replaced by a BarLayer (aligned the same way) that holds
+    // the pinned area's bar and Bitwig's own, unchanged bar and places both itself in its layout, with explicit
+    // rectangles, as Bitwig's own scroller with scroll bars (dUr.iK_) does: the pinned bar along the timeline
+    // column's pinned scroll view, Bitwig's bar along the lower scroll view. Without a shown pinned area, or on any
+    // problem, Bitwig's bar gets the layer's full height (its old place). dev.3's spacer column didn't take effect.
     private static final ThreadLocal<aZJ> PANEL_BUILD = new ThreadLocal<>();
 
     @Hook(id = "panel-build", target = aZJ.class,
@@ -392,18 +393,14 @@ public final class PinnedTracksHooks {
             PANEL_BUILD.remove();
             Area area = panel == null ? null : AREAS.get(panel);
             if (area != null && parts != null && parts.length == 2 && parts[0] != null && parts[1] != null) {
-                dXL holder = dXL.sSO();
-                holder.IvP(scrollBar(area.model));         // the pinned area's bar, as aZJ builds its own
-                holder.Gef(new FixedHeight(0));            // 0 px = not laid out
-                dXL bars = dXL.sSO();                      // top to bottom
-                dZl top = bars.sCA(0L);
-                bars.IvP(holder);
-                dZl mid = bars.sCA(0L);
-                bars.IvP(parts[1]);                        // Bitwig's own bar, unchanged
-                bars.beI(JDx.Gef);                         // aligned RIGHT, as Bitwig's bar
-                area.installBars(parts[0], parts[1], holder, top, mid);
-                logOnce("bar-column", "scroll bar column installed (pinned area bar + the arranger's own bar)");
-                return dZo.beI(new dwF[] {parts[0], bars});
+                dUo pinnedBar = scrollBar(area.model);
+                pinnedBar.Bqk(false); // always shown (Bqk(true) = hide when nothing to scroll, dUI.IKw); Bitwig's bar keeps its own setting
+                BarLayer layer = BarLayer.create(area, parts[0], pinnedBar, parts[1]);
+                area.barLayer = new WeakReference<>(layer);
+                area.scheduleBars();
+                logOnce("bar-layer", "scroll bar layer installed (pinned area bar + the arranger's own bar), panel #"
+                        + System.identityHashCode(panel));
+                return dZo.beI(new dwF[] {parts[0], layer});
             }
         } catch (Throwable t) {
             problem("could not add the pinned area's scroll bar, the arranger's bar stays as it is", t);
@@ -411,27 +408,109 @@ public final class PinnedTracksHooks {
         return dZo.beI(parts); // what Bitwig does
     }
 
-    /** A height hint with min = preferred = max (Bitwig's Dix is only a minimum: its max is the widget's own). */
-    static final class FixedHeight implements HLP {
-        final long px;
+    /** Places the two bars itself (see columnsWithBar). Never lets an exception out of its layout. */
+    static final class BarLayer extends dXL {
+        private WeakReference<Area> area = new WeakReference<>(null);
+        private dwF columns;
+        private dwF pinnedBar;
+        private dwF bitwigBar;
+        private String lastLog = "";
+        private int logs;
 
-        FixedHeight(long px) {
-            this.px = px;
+        static BarLayer create(Area area, dwF columns, dwF pinnedBar, dwF bitwigBar) {
+            BarLayer layer = new BarLayer();
+            layer.area = new WeakReference<>(area);
+            layer.columns = columns;
+            layer.pinnedBar = pinnedBar;
+            layer.bitwigBar = bitwigBar;
+            layer.init();
+            return layer;
+        }
+
+        private void init() {
+            MgQ(mLC.Gef); // top to bottom, as dXL.sSO()
+            H_();
+            IvP(pinnedBar);
+            IvP(bitwigBar);
+            beI(JDx.Gef); // aligned RIGHT, as Bitwig's bar in aZJ
         }
 
         @Override
-        public long Gef(wQ1 sizes) {
-            return px;
+        public void iK_() { // public: the compile jar makes Bitwig's protected methods public
+            super.iK_(); // Bitwig's box layout first (only a starting point)
+            long w = rtK(); // rtK: width, cBV: height
+            long h = cBV();
+            try {
+                place(w, h);
+            } catch (Throwable t) {
+                problem("could not place the scroll bars, the arranger's bar gets its old place", t);
+                try {
+                    pinnedBar.beI(0L, 0L, 0L, 0L);
+                    bitwigBar.beI(0L, 0L, w, h);
+                } catch (Throwable ignored) {
+                    // nothing more to do
+                }
+            }
+        }
+
+        private void place(long w, long h) {
+            Area a = area.get();
+            long pinnedY = -1;
+            long pinnedH = 0;
+            long lowerY = -1;
+            if (a != null) {
+                dYU resizer = a.pinnedResizer.get();
+                dwF pinned = a.pinnedScroll.get();
+                dwF lower = a.lowerScroll.get();
+                if (resizer != null && pinned != null && lower != null && resizer.KrW()) { // KrW: visible (a pinned row is shown)
+                    pinnedY = yIn(columns, pinned);
+                    pinnedH = pinned.cBV();
+                    lowerY = yIn(columns, lower);
+                }
+            }
+            boolean split = pinnedY >= 0 && pinnedH > 0 && lowerY >= pinnedY + pinnedH && lowerY < h;
+            if (split) {
+                pinnedBar.beI(0L, pinnedY, w, pinnedH);            // x, y, width, height (as dUr places its bars)
+                bitwigBar.beI(0L, lowerY, w, h - lowerY);
+            } else {
+                pinnedBar.beI(0L, 0L, 0L, 0L);
+                bitwigBar.beI(0L, 0L, w, h);                       // Bitwig's bar at its old place
+            }
+            String line = "scroll bars laid out (layer w=" + w + " h=" + h + "): "
+                    + (split ? "pinned bar y=" + pinnedY + " h=" + pinnedH + ", arranger's bar y=" + lowerY + " h=" + (h - lowerY)
+                             : "no pinned area shown, arranger's bar full height")
+                    + models(a);
+            if (!line.equals(lastLog) && logs < 12) {
+                lastLog = line;
+                logs++;
+                logOnce("bars-" + System.identityHashCode(this) + "-" + logs, line);
+            }
+        }
+
+        private static String models(Area a) {
+            try {
+                return a == null ? "" : "; pinned model visible/content " + a.model.Gak() + "/" + a.model.LRq();
+            } catch (Throwable t) {
+                return "";
+            }
+        }
+    }
+
+    /** A size hint that keeps the widget's natural sizes; a new one makes Bitwig lay the widget out again. */
+    static final class Natural implements HLP {
+        @Override
+        public long Gef(wQ1 sizes) { // min
+            return sizes.beI();
         }
 
         @Override
-        public long beI(wQ1 sizes) {
-            return px;
+        public long beI(wQ1 sizes) { // preferred
+            return sizes.Gef();
         }
 
         @Override
-        public long sCA(wQ1 sizes) {
-            return px;
+        public long sCA(wQ1 sizes) { // max
+            return sizes.sCA();
         }
     }
 
@@ -447,7 +526,7 @@ public final class PinnedTracksHooks {
         return -1;
     }
 
-    /** Runs Area.updateBars on the next few frames (after a change Bitwig lays out first, then the bars follow). */
+    /** Lays the bar layer out again on the next few frames (after a change Bitwig lays out the columns first). */
     static final class BarUpdate implements doe {
         private final WeakReference<Area> area;
         private int framesLeft;
@@ -462,11 +541,12 @@ public final class PinnedTracksHooks {
         public void aboutToPaint(dre frame) {
             try {
                 Area a = area.get();
-                if (a != null) {
-                    a.updateBars();
+                BarLayer layer = a == null ? null : a.barLayer.get();
+                if (layer != null) {
+                    layer.Gef(new Natural()); // a new hint object: dwF.Gef(HLP) invalidates -> iK_ runs again
                 }
             } catch (Throwable t) {
-                problem("could not place the scroll bars", t);
+                problem("could not lay out the scroll bars again", t);
             }
             framesLeft--;
             if (framesLeft <= 0 || area.get() == null) {
@@ -612,83 +692,19 @@ public final class PinnedTracksHooks {
     static final class Area {
         final uVN root;
         final dUD model;
-        // scroll bar column (see columnsWithBar) and the widgets its place is taken from (timeline column)
+        // the widgets the scroll bars' places are taken from (timeline column) and the bar layer (see columnsWithBar)
         volatile WeakReference<dwF> pinnedScroll = new WeakReference<>(null);
         volatile WeakReference<dwF> lowerScroll = new WeakReference<>(null);
         volatile WeakReference<dYU> pinnedResizer = new WeakReference<>(null);
-        private WeakReference<dwF> barColumns = new WeakReference<>(null);
-        private WeakReference<dwF> bitwigBar = new WeakReference<>(null);
-        private WeakReference<dXL> barHolder = new WeakReference<>(null);
-        private WeakReference<dZl> barTop = new WeakReference<>(null);
-        private WeakReference<dZl> barMid = new WeakReference<>(null);
-        private long[] barValues = {0, 0, 0};
-        private int afterLayoutChecks = 0;
-        private volatile BarUpdate pendingBars;
+        volatile WeakReference<BarLayer> barLayer = new WeakReference<>(null);
 
-        synchronized void installBars(dwF columns, dwF bitwig, dXL holder, dZl top, dZl mid) {
-            barColumns = new WeakReference<>(columns);
-            bitwigBar = new WeakReference<>(bitwig);
-            barHolder = new WeakReference<>(holder);
-            barTop = new WeakReference<>(top);
-            barMid = new WeakReference<>(mid);
-            barValues = new long[] {0, 0, 0};
-            afterLayoutChecks = 3;
-            scheduleBars();
-        }
-
-        /** Places the bars a few frames from now (Bitwig lays out the change first). */
+        /** Lays the scroll bars out again a few frames from now (Bitwig lays out the change first). */
         void scheduleBars() {
-            BarUpdate job = new BarUpdate(this, 4);
-            pendingBars = job;
-            job.clock = dsB.Gef(job);
-        }
-
-        /** [top, pinned bar height, gap] from the timeline column's scroll views as laid out now; all 0 = Bitwig's look. */
-        synchronized void updateBars() {
-            dwF columns = barColumns.get();
-            dXL holder = barHolder.get();
-            dZl top = barTop.get();
-            dZl mid = barMid.get();
-            if (columns == null || holder == null || top == null || mid == null) {
+            if (barLayer.get() == null) {
                 return;
             }
-            long t = 0;
-            long h = 0;
-            long m = 0;
-            dYU resizer = pinnedResizer.get();
-            dwF pinned = pinnedScroll.get();
-            dwF lower = lowerScroll.get();
-            if (resizer != null && pinned != null && lower != null && resizer.KrW()) { // KrW: visible (a pinned row is shown)
-                long pinnedY = yIn(columns, pinned);
-                long lowerY = yIn(columns, lower);
-                long pinnedH = pinned.cBV(); // cBV: height
-                if (pinnedY >= 0 && lowerY >= pinnedY + pinnedH && pinnedH > 0) {
-                    t = pinnedY;
-                    h = pinnedH;
-                    m = lowerY - pinnedY - pinnedH;
-                }
-            }
-            if (t != barValues[0] || h != barValues[1] || m != barValues[2]) {
-                barValues = new long[] {t, h, m};
-                top.sCA(t);
-                top.MgQ(t);
-                holder.Gef(new FixedHeight(h)); // a new hint object: the column is laid out again
-                mid.sCA(m);
-                mid.MgQ(m);
-                logOnce("bars-placed", "scroll bars placed: pinned bar at y=" + t + " (" + h + " px), arranger's bar from y=" + (t + h + m));
-                afterLayoutChecks = 2;
-            } else if (afterLayoutChecks > 0) {
-                afterLayoutChecks--;
-                if (afterLayoutChecks == 0 && h > 0) {
-                    dwF bitwig = bitwigBar.get();
-                    dwF bar = holder.n_(0); // n_: child 0 = the pinned area's bar
-                    logOnce("bars-size", "scroll bars after layout: pinned bar " + size(bar) + ", arranger's bar " + size(bitwig));
-                }
-            }
-        }
-
-        private static String size(dwF w) {
-            return w == null ? "-" : "w=" + w.rtK() + " h=" + w.cBV() + " visible=" + w.KrW(); // rtK width, cBV height
+            BarUpdate job = new BarUpdate(this, 3);
+            job.clock = dsB.Gef(job);
         }
 
         private final List<WeakReference<dYU>> resizers = new ArrayList<>();
@@ -1207,6 +1223,10 @@ public final class PinnedTracksHooks {
             problem("drag & drop over the pinned tracks failed, the drop is ignored", e);
             result = null;
         }
+        lastQueryPinned = isPinnedList(target);
+        if (lastQueryPinned) {
+            logDrag("drag over the pinned area: " + describe(target) + " -> " + describe(result));
+        }
         if (isPinnedList(target)) {
             boolean tracks = false;
             try {
@@ -1218,6 +1238,43 @@ public final class PinnedTracksHooks {
             lastPinnedQueryTracks = tracks;
         }
         return result;
+    }
+
+    /** True while the drag session's latest question went to the pinned area (for the insertion line). */
+    private static volatile boolean lastQueryPinned = false;
+    private static int dragLogs = 0;
+
+    /** Up to 10 lines per session about drags over the pinned area (for the user's test). */
+    static void logDrag(String line) {
+        try {
+            if (dragLogs < 10) {
+                dragLogs++;
+                MOD.log(line);
+            }
+        } catch (Throwable ignored) {
+            // logging must never break anything
+        }
+    }
+
+    static String describe(Object o) {
+        try {
+            if (o == null) {
+                return "no drop here";
+            }
+            if (o instanceof PinDropBox) {
+                return "empty space of the pinned area";
+            }
+            if (o instanceof bCf l) {
+                ListInfo info = LISTS.get(l);
+                return (info == null ? "a track list" : info.role == Role.PINNED ? "pinned list" : "lower list");
+            }
+            if (o instanceof TrackInsertionPoint tip) {
+                return "insert at index " + tip.ZRB() + " (" + tip.jTs() + ")"; // ZRB: index, jTs: section
+            }
+            return "other";
+        } catch (Throwable t) {
+            return "?";
+        }
     }
 
     /** The last pinned target Bitwig's drag session asked, and whether that was a drop of tracks there. */
@@ -1257,6 +1314,9 @@ public final class PinnedTracksHooks {
                 throw e;
             }
             problem("dropping onto the pinned tracks failed, the drop is ignored", e);
+        }
+        if (isPinnedList(target)) {
+            logDrag("dropped on the pinned area: " + describe(target));
         }
         try {
             if (isPinnedList(target) && lastPinnedQueryTracks && lastPinnedQuery.get() == target) {
@@ -1325,6 +1385,89 @@ public final class PinnedTracksHooks {
                 problem("could not pin the dropped tracks", t);
             }
         }
+    }
+
+    // ---- 3c. the orange insertion line while dragging tracks ------------------------------------
+    // The panel computes the line in aZJ.MgQ(TrackInsertionPoint): list = aZJ.MgQ(group) (for the top level the
+    // scrolling list), row = list.beI(track) (bCf.beI(zCn)), line at the row's top ("before") or bottom ("after"),
+    // across all columns. A pinned track's row in the scrolling list is hidden (0 px), so the line went to a hidden
+    // place. Now a hidden row is replaced by the shown row of the same track in the panel's other top-level list.
+    // And over the pinned area, "before an unpinned track" (e.g. the drop into the empty space: right after the last
+    // pinned track) is drawn as "after the track before it" (aZD.sCA), i.e. under the last pinned track.
+
+    @Hook(id = "insert-line-row-1", target = aZJ.class,
+            method = "MgQ(Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;)Lcom/bitwig/base/geom/uXa;",
+            at = At.REPLACE_CALL, callOwner = buZ.class, call = "beI(Lcom/bitwig/flt/document/core/iface/zCn;)LdwF;", occurrence = 1)
+    public static dwF insertLineRow1(buZ list, zCn track) {
+        return shownRow(list, track);
+    }
+
+    @Hook(id = "insert-line-row-2", target = aZJ.class,
+            method = "MgQ(Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;)Lcom/bitwig/base/geom/uXa;",
+            at = At.REPLACE_CALL, callOwner = buZ.class, call = "beI(Lcom/bitwig/flt/document/core/iface/zCn;)LdwF;", occurrence = 2)
+    public static dwF insertLineRow2(buZ list, zCn track) {
+        return shownRow(list, track);
+    }
+
+    @Hook(id = "insert-line-row-3", target = aZJ.class,
+            method = "MgQ(Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;)Lcom/bitwig/base/geom/uXa;",
+            at = At.REPLACE_CALL, callOwner = buZ.class, call = "beI(Lcom/bitwig/flt/document/core/iface/zCn;)LdwF;", occurrence = 3)
+    public static dwF insertLineRow3(buZ list, zCn track) {
+        return shownRow(list, track);
+    }
+
+    /** The track's row in this list if shown, else its shown row in the panel's other top-level list. */
+    static dwF shownRow(buZ list, zCn track) {
+        dwF row = list.beI(track); // what Bitwig does (bCf.beI(zCn))
+        try {
+            if (row != null && shownUpwards(row)) {
+                return row;
+            }
+            aZJ panel = list.XzC(); // the list's panel
+            synchronized (LISTS) {
+                for (Map.Entry<bCf, ListInfo> e : LISTS.entrySet()) {
+                    if (e.getKey() != list && e.getKey() instanceof buZ other && other.XzC() == panel) {
+                        dwF r = other.beI(track);
+                        if (r != null && shownUpwards(r)) {
+                            return r;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            problem("could not find a shown row for the insertion line", t);
+        }
+        return row;
+    }
+
+    /** True if the widget and all its parents are visible. */
+    static boolean shownUpwards(dwF widget) {
+        for (dwF w = widget; w != null; w = w.oRH()) {
+            if (!w.KrW()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Hook(id = "insert-line-after-pinned", target = aZJ.class,
+            method = "MgQ(Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;)Lcom/bitwig/base/geom/uXa;",
+            at = At.REPLACE_CALL, callOwner = aZJ.class,
+            call = "beI(Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;)Z", occurrence = 1)
+    public static boolean insertLineBefore(aZJ panel, TrackInsertionPoint where) {
+        boolean before = panel.beI(where); // what Bitwig does: draw the line at the top of the track after it
+        try {
+            if (before && lastQueryPinned) {
+                zCn next = panel.Gef(where); // the track after the insertion point
+                zCn previous = panel.sCA(where); // the track before it
+                if (previous != null && next instanceof sJU n && !PinRule.isPinned(n.wze())) {
+                    return false; // -> the bottom of the track before it (shown in the pinned area)
+                }
+            }
+        } catch (Throwable t) {
+            problem("could not place the insertion line in the pinned area", t);
+        }
+        return before;
     }
 
     // ---- 4. "find the row of this track": prefer a row that is shown ---------------------------

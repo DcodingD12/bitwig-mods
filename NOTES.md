@@ -500,7 +500,7 @@
 - Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
   two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
 
-## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.3 built; 0.2.0-dev.2 tested by the user (resizing/room/drop OK, no scroll bars at all)
+## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.4 built; 0.2.0-dev.3 tested by the user (one bar, no reordering, no insertion line)
 
 Wish: chosen tracks stay fixed at the top of the arranger (own area under the ruler, divider), the rest scrolls below.
 The official Controller API can't change the UI layout at all -> only possible as a BML UI patch.
@@ -792,3 +792,36 @@ The official Controller API can't change the UI layout at all -> only possible a
 - Probe 7c: bar column layout with stand-ins (all 0 = full-height Bitwig bar at x 590/w 10; with 30/80/22: pinned bar y 30 h 80, Bitwig's bar
   y 132 h 168), Dix is only a minimum. Build: 31 hooks, round trip OK, 183 names OK on macOS 6.1.7; no collision (566 hooks).
 - Only the user can check: both bars visible at the right place; thumb sizes; the log line "scroll bars after layout".
+
+### 0.2.0-dev.4 (user test of dev.3: still one bar over both areas; reordering in the pinned area doesn't work; no orange insertion line)
+- dev.3 log (once per session = only the FIRST panel): "placed: pinned bar y=43 (47 px), arranger's bar from y=113", after layout
+  "pinned bar w=12 h=10 visible=false, arranger's bar w=12 h=1046 visible=false". Interpretation:
+  - `visible` is NOT evidence (PROVEN in bytecode): the scroll bar base (`dUI.IKw`, flag `PJ3` set via `dUo.Bqk(b)` -> `ymo` -> `scr`) hides
+    the bar with `t_(false)` whenever its model doesn't overflow (`dUD.Gak()` visible >= `LRq()` content), shows it otherwise.
+  - The sizes say the spacer column wasn't laid out with the values. Vermutet: the logged column was another (not shown) panel's, and/or the
+    holder/spacer changes didn't relayout the column. Not decidable from that log.
+  - `dZo` lays out each child with the available size clamped to the child's [min, max] and positions it by its alignment (`dLw.beI`), so the
+    overlay itself is fine (PROVEN).
+- Web/other mods (read only): Patch Bay repo docs point to the Mods repo; the local sources of `all-lanes-view`/`selected-tracks-view` use
+  Bitwig's "scroll view with its scroll bars" (6.1.4 `dSK` = 6.1.7 `dUr`, viewport `dTA` = `dVg`). `dUr.iK_` places its bars ITSELF with explicit
+  rectangles (`dUI.beI(x, y, w, h)`, thickness `dUI.vK()`). dUr can't be used for the pinned area directly (in the timeline column it would sit in
+  MhB's moved content again), but its way of placing bars is taken over.
+- A: `BarLayer extends dXL` replaces Bitwig's bar in aZJ's overlay (aligned RIGHT), holds our dUo (pinned model, `Bqk(false)` = always shown) and
+  Bitwig's unchanged dUo, and in its own `iK_` (after `super.iK_()`) sets both rectangles with `dwF.beI(x, y, w, h)`: pinned bar along the timeline
+  column's pinned dVg, Bitwig's bar from the lower dVg's top down (both measured with `yIn` = sum of `KLw()` up to the columns widget). No pinned area
+  shown / any error -> Bitwig's bar full height (old look). Relayout triggers: a fresh `Natural` hint (min/pref/max = natural) via `dwF.Gef(HLP)`
+  for 3 frames after install, drags, pin changes. `iK_` must be `public` in the source (compile jar makes Bitwig's protected methods public).
+  Logs up to 12 lines per layer: layer size, both rectangles, pinned model visible/content. The dev.3 spacer column is gone.
+- C (PROVEN in bytecode): the orange line is computed in `aZJ.MgQ(TrackInsertionPoint)`: `buZ list = aZJ.MgQ(group)` (top level: the scrolling
+  list), `row = list.beI(track)` (3 call sites), line at the row's top (`aZJ.beI(TIP)` true: before `aZD.Gef(TIP)`) or bottom (after `aZD.sCA(TIP)`),
+  converted into the panel (`epr.beI`). A pinned track's row in the scrolling list is hidden -> line at a hidden place.
+  Fix: REPLACE_CALL on those 3 `buZ.beI(zCn)` -> `shownRow` (the panel's other top-level list's row if this one isn't shown, `XzC()` = panel);
+  REPLACE_CALL on `aZJ.beI(TIP)Z` -> while the drag session's last question went to the pinned area and the track after the point isn't
+  pinned (but one before exists): false -> the line goes under the track before it (= under the last pinned track for the empty space).
+- B: no code cause found. `dXL.beI(double)` (child at position) is a binary search over ALL children skipping hidden ones (`b_`) and returns the
+  index in the full child list = the document index (PROVEN) -> the pinned list's drop positions are right. The drag session takes the deepest widget
+  offering a drop target (`dqD`: `dwF.Gef(DD, epE)` -> dKk), i.e. the pinned list over its rows, the drop box only over empty space. Vermutet: without
+  an insertion line in the pinned area the drop looked broken / went somewhere unexpected. Diagnostics: up to 10 log lines per session
+  "drag over the pinned area: <target> -> insert at index N (<section>)" and "dropped on the pinned area: <target>".
+- Build: 35 hooks, round trip OK, 200 names OK on macOS 6.1.7; no collision (566 hooks). Probe 7d (layer copy with stand-ins) OK.
+- Only the user can check: both bars, the line in the pinned area, reordering (with the new log lines).

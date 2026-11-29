@@ -36,8 +36,8 @@ The pin is stored with the project, because the comment is. Without the mod the 
 - **Own scrolling:** the pinned area has its own vertical scroll position, independent of the tracks below.
   The mouse wheel over the pinned area scrolls the pinned tracks, over the lower area the lower tracks.
   All columns (headers, clip launcher, timeline) scroll together. At the right edge the pinned area has its own
-  scroll bar, and the arranger's own scroll bar runs along the lower area only. Without pinned tracks the arranger's
-  scroll bar looks as before. (The bars take their place a few frames after a change, e.g. right after resizing.)
+  scroll bar (always shown while tracks are pinned), and the arranger's own scroll bar runs along the lower area only
+  (Bitwig shows it only when there is something to scroll). Without pinned tracks the arranger's scroll bar looks as before.
 - **Height:** at first the area is exactly as tall as its pinned tracks (+ line and gap) and grows/shrinks when you
   pin or unpin. **Drag the line or the 20 px gap** below the pinned tracks to set a height yourself (dragging just
   above the line, on the last track's lower edge, still resizes that track, as in Bitwig):
@@ -61,7 +61,9 @@ The pin is stored with the project, because the comment is. Without the mod the 
 ## Reordering
 
 - Drag a pinned track header up or down **inside the pinned area** to change the order of the pinned tracks.
-  This changes the track order of the project, as dragging always does in Bitwig.
+  This changes the track order of the project, as dragging always does in Bitwig. Bitwig's orange insertion line
+  shows where the track will go, also in the pinned area (and under the last pinned track when you drop into the
+  empty space).
 - Dragging into the lower area does **not** unpin: a pinned track dragged there moves in the project's order
   but stays pinned (it shows up in the pinned area again). Use **Unpin** for that.
 - If dragging over the pinned area ever fails, the drop is ignored (and noted in Bitwig's log) instead of
