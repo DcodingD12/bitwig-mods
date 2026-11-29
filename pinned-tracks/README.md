@@ -102,7 +102,7 @@ earlier check are not on this machine, so only macOS was checked again.
 
 With **Zoom Toggle**, use version 0.3.1-dev.1 or newer (older versions could pick the pinned list instead of the scrolling one).
 
-## Known limits (prototype, not tested in Bitwig yet)
+## Known limits (prototype, used on Bitwig 6.1.7 / macOS)
 
 - Once you dragged the edge, the height stays fixed for that project until Bitwig restarts (no "back to natural
   height" command yet).
