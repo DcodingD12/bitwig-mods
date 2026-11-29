@@ -353,34 +353,28 @@ public final class PinnedTracksHooks {
                 build.main.showAll.beI((uB1) new ccS()); // AND of nothing = yes: pinned tracks show in the scrolling list again
             }
         }
-        box.IvP(withLowerBar(build, scrollingList)); // what Bitwig does (+ the lower area's own scroll bar)
+        box.IvP(withLowerBar(build, scrollingList)); // what Bitwig does
     }
 
-    /**
-     * The timeline column's scrolling list with its own scroll bar laid over it (same dUo as Bitwig's, same model
-     * aZJ.wBT()), so the lower bar only covers the lower area. Bitwig's own bar over all columns is then left out
-     * (lower-bar-only), but only in a panel where this worked. Anything odd: Bitwig's list as it was.
-     */
+    /** Remembers the timeline column's scrolling list (the lower bar's place is taken from it after layout). */
     private static dwF withLowerBar(Build build, dwF scrollingList) {
-        if (build == null || build.view == null || !(build.view instanceof aGm)) {
-            return scrollingList;
-        }
         try {
-            if (build.panel.GGt()) {
-                return scrollingList; // Bitwig shows no bar in this panel
+            if (build != null && build.view instanceof aGm) {
+                areaOf(build.panel, build.root).lowerScroll = new WeakReference<>(scrollingList);
             }
-            dwF over = dZo.beI(new dwF[] {scrollingList, scrollBar(build.panel.wBT())});
-            areaOf(build.panel, build.root).lowerBar = true;
-            logOnce("lower-bar", "lower area got its own scroll bar (timeline column)");
-            return over;
         } catch (Throwable t) {
-            problem("could not add the lower area's scroll bar, Bitwig's bar stays", t);
-            return scrollingList;
+            problem("could not remember the lower scroll view", t);
         }
+        return scrollingList;
     }
 
-    // aZJ.Gef(uVN, Z, Z, Z, aZQ) lays its scroll bar over all columns: dZo.beI(new dwF[] {columns, bar}).
-    // With our own lower bar in this panel the overlay keeps only the columns.
+    // aZJ.Gef(uVN, Z, Z, Z, aZQ) lays its vertical scroll bar (dUo, aligned RIGHT) over all columns:
+    // dZo.beI(new dwF[] {columns, bar}). Here the bar is replaced by a column aligned the same way:
+    //   [spacer top, holder (fixed height) with the pinned area's bar, spacer, Bitwig's own bar (takes the rest)]
+    // Checked with Bitwig's classes (stand-ins for dUo, which needs the running app): all 0 = Bitwig's bar at full
+    // height exactly as before; with values the pinned bar sits at [top, top + h] and Bitwig's bar below. The values
+    // come from the timeline column's two scroll views after layout (Area.updateBars, a few frames after a change).
+    // Until then, without a pinned area, or if anything fails: all 0 = Bitwig's own look.
     private static final ThreadLocal<aZJ> PANEL_BUILD = new ThreadLocal<>();
 
     @Hook(id = "panel-build", target = aZJ.class,
@@ -389,7 +383,7 @@ public final class PinnedTracksHooks {
         PANEL_BUILD.set(panel);
     }
 
-    @Hook(id = "lower-bar-only", target = aZJ.class,
+    @Hook(id = "scroll-bar-column", target = aZJ.class,
             method = "Gef(Lcom/bitwig/flt/document/core/iface/uVN;ZZZLaZQ;)V",
             at = At.REPLACE_CALL, callOwner = dZo.class, call = "beI([LdwF;)LdZo;", occurrence = 1)
     public static dZo columnsWithBar(dwF[] parts) {
@@ -397,14 +391,95 @@ public final class PinnedTracksHooks {
             aZJ panel = PANEL_BUILD.get();
             PANEL_BUILD.remove();
             Area area = panel == null ? null : AREAS.get(panel);
-            if (area != null && area.lowerBar && parts != null && parts.length == 2) {
-                logOnce("global-bar", "arranger's full-height scroll bar replaced by the lower area's own bar");
-                return dZo.beI(new dwF[] {parts[0]}); // the columns without Bitwig's full-height bar
+            if (area != null && parts != null && parts.length == 2 && parts[0] != null && parts[1] != null) {
+                dXL holder = dXL.sSO();
+                holder.IvP(scrollBar(area.model));         // the pinned area's bar, as aZJ builds its own
+                holder.Gef(new FixedHeight(0));            // 0 px = not laid out
+                dXL bars = dXL.sSO();                      // top to bottom
+                dZl top = bars.sCA(0L);
+                bars.IvP(holder);
+                dZl mid = bars.sCA(0L);
+                bars.IvP(parts[1]);                        // Bitwig's own bar, unchanged
+                bars.beI(JDx.Gef);                         // aligned RIGHT, as Bitwig's bar
+                area.installBars(parts[0], parts[1], holder, top, mid);
+                logOnce("bar-column", "scroll bar column installed (pinned area bar + the arranger's own bar)");
+                return dZo.beI(new dwF[] {parts[0], bars});
             }
         } catch (Throwable t) {
-            problem("could not check the arranger's scroll bar, it stays", t);
+            problem("could not add the pinned area's scroll bar, the arranger's bar stays as it is", t);
         }
         return dZo.beI(parts); // what Bitwig does
+    }
+
+    /** A height hint with min = preferred = max (Bitwig's Dix is only a minimum: its max is the widget's own). */
+    static final class FixedHeight implements HLP {
+        final long px;
+
+        FixedHeight(long px) {
+            this.px = px;
+        }
+
+        @Override
+        public long Gef(wQ1 sizes) {
+            return px;
+        }
+
+        @Override
+        public long beI(wQ1 sizes) {
+            return px;
+        }
+
+        @Override
+        public long sCA(wQ1 sizes) {
+            return px;
+        }
+    }
+
+    /** y of a widget inside an ancestor (sum of the y positions relative to the parents), or -1 if not inside it. */
+    static long yIn(dwF ancestor, dwF widget) {
+        long y = 0;
+        for (dwF w = widget; w != null; w = w.oRH()) { // oRH: parent
+            if (w == ancestor) {
+                return y;
+            }
+            y += w.KLw(); // KLw: y relative to the parent
+        }
+        return -1;
+    }
+
+    /** Runs Area.updateBars on the next few frames (after a change Bitwig lays out first, then the bars follow). */
+    static final class BarUpdate implements doe {
+        private final WeakReference<Area> area;
+        private int framesLeft;
+        volatile dsB clock;
+
+        BarUpdate(Area area, int frames) {
+            this.area = new WeakReference<>(area);
+            this.framesLeft = frames;
+        }
+
+        @Override
+        public void aboutToPaint(dre frame) {
+            try {
+                Area a = area.get();
+                if (a != null) {
+                    a.updateBars();
+                }
+            } catch (Throwable t) {
+                problem("could not place the scroll bars", t);
+            }
+            framesLeft--;
+            if (framesLeft <= 0 || area.get() == null) {
+                try {
+                    if (clock != null) {
+                        clock.beI(); // unregister
+                        clock = null;
+                    }
+                } catch (Throwable t) {
+                    problem("could not stop the frame callback", t);
+                }
+            }
+        }
     }
 
     /**
@@ -444,21 +519,17 @@ public final class PinnedTracksHooks {
         // false (probe-checked). Not called directly: Xit() has no row in BML's 6.1.4 name map.
         scroll.Gef(build.view instanceof aGq);
 
-        // dVg draws no scroll bar (only edge shadows); Bitwig's visible bar is a separate dUo that aZJ lays over the
-        // columns. The pinned area gets its own, in the timeline column (rightmost), laid over the pinned scroll view.
-        dwF scrollPart = scroll;
+        // dVg draws no scroll bar. The pinned area's bar sits in aZJ's overlay over all columns (see columnsWithBar);
+        // its place is taken from this scroll view (timeline column) after layout. dev.2 laid the bars over the timeline
+        // column's scroll views, but those sit inside the timeline's horizontal scroll view (MhB, wGt(true)), whose content
+        // is laid out wider than the visible part and moved sideways: the bars were outside the visible area.
         boolean ownBar = false;
-        if (build.view instanceof aGm && !build.panel.GGt()) { // aZJ shows its bar only when !GGt()
-            try {
-                scrollPart = dZo.beI(new dwF[] {scroll, scrollBar(area.model)}); // explicit array: dZo.beI(a, b) is another method
-                ownBar = true;
-            } catch (Throwable t) {
-                scrollPart = scroll;
-                problem("could not add the pinned area's scroll bar", t);
-            }
+        if (build.view instanceof aGm) {
+            area.pinnedScroll = new WeakReference<>(scroll);
+            ownBar = true;
         }
         dXL withLine = dXL.sSO();                          // top to bottom
-        withLine.IvP(scrollPart);
+        withLine.IvP(scroll);
         withLine.sCA(DIVIDER_PX);                          // a fixed spacer = the divider line
         egG colour;
         try {
@@ -485,6 +556,9 @@ public final class PinnedTracksHooks {
         resizer.beI(new HeightDrag(area));
         resizer.beI((dAc) drop);
         area.add(resizer);                                 // applies a height the user set before (this project)
+        if (build.view instanceof aGm) {
+            area.pinnedResizer = new WeakReference<>(resizer);
+        }
         area.addDrop(drop, hint);
         info.area = area;
 
@@ -492,7 +566,7 @@ public final class PinnedTracksHooks {
         String column = columnName(build.view);
         logOnce("area-" + column, "pinned area built in column " + column
                 + ": resizable (handle " + (long) HANDLE_PX + " px), own scroll view"
-                + (ownBar ? " + own scroll bar" : "") + ", room below the rows");
+                + (ownBar ? ", scroll bar place taken from here" : "") + ", room below the rows");
         return resizer;
     }
 
@@ -538,7 +612,85 @@ public final class PinnedTracksHooks {
     static final class Area {
         final uVN root;
         final dUD model;
-        volatile boolean lowerBar;  // the timeline column's lower area got its own scroll bar
+        // scroll bar column (see columnsWithBar) and the widgets its place is taken from (timeline column)
+        volatile WeakReference<dwF> pinnedScroll = new WeakReference<>(null);
+        volatile WeakReference<dwF> lowerScroll = new WeakReference<>(null);
+        volatile WeakReference<dYU> pinnedResizer = new WeakReference<>(null);
+        private WeakReference<dwF> barColumns = new WeakReference<>(null);
+        private WeakReference<dwF> bitwigBar = new WeakReference<>(null);
+        private WeakReference<dXL> barHolder = new WeakReference<>(null);
+        private WeakReference<dZl> barTop = new WeakReference<>(null);
+        private WeakReference<dZl> barMid = new WeakReference<>(null);
+        private long[] barValues = {0, 0, 0};
+        private int afterLayoutChecks = 0;
+        private volatile BarUpdate pendingBars;
+
+        synchronized void installBars(dwF columns, dwF bitwig, dXL holder, dZl top, dZl mid) {
+            barColumns = new WeakReference<>(columns);
+            bitwigBar = new WeakReference<>(bitwig);
+            barHolder = new WeakReference<>(holder);
+            barTop = new WeakReference<>(top);
+            barMid = new WeakReference<>(mid);
+            barValues = new long[] {0, 0, 0};
+            afterLayoutChecks = 3;
+            scheduleBars();
+        }
+
+        /** Places the bars a few frames from now (Bitwig lays out the change first). */
+        void scheduleBars() {
+            BarUpdate job = new BarUpdate(this, 4);
+            pendingBars = job;
+            job.clock = dsB.Gef(job);
+        }
+
+        /** [top, pinned bar height, gap] from the timeline column's scroll views as laid out now; all 0 = Bitwig's look. */
+        synchronized void updateBars() {
+            dwF columns = barColumns.get();
+            dXL holder = barHolder.get();
+            dZl top = barTop.get();
+            dZl mid = barMid.get();
+            if (columns == null || holder == null || top == null || mid == null) {
+                return;
+            }
+            long t = 0;
+            long h = 0;
+            long m = 0;
+            dYU resizer = pinnedResizer.get();
+            dwF pinned = pinnedScroll.get();
+            dwF lower = lowerScroll.get();
+            if (resizer != null && pinned != null && lower != null && resizer.KrW()) { // KrW: visible (a pinned row is shown)
+                long pinnedY = yIn(columns, pinned);
+                long lowerY = yIn(columns, lower);
+                long pinnedH = pinned.cBV(); // cBV: height
+                if (pinnedY >= 0 && lowerY >= pinnedY + pinnedH && pinnedH > 0) {
+                    t = pinnedY;
+                    h = pinnedH;
+                    m = lowerY - pinnedY - pinnedH;
+                }
+            }
+            if (t != barValues[0] || h != barValues[1] || m != barValues[2]) {
+                barValues = new long[] {t, h, m};
+                top.sCA(t);
+                top.MgQ(t);
+                holder.Gef(new FixedHeight(h)); // a new hint object: the column is laid out again
+                mid.sCA(m);
+                mid.MgQ(m);
+                logOnce("bars-placed", "scroll bars placed: pinned bar at y=" + t + " (" + h + " px), arranger's bar from y=" + (t + h + m));
+                afterLayoutChecks = 2;
+            } else if (afterLayoutChecks > 0) {
+                afterLayoutChecks--;
+                if (afterLayoutChecks == 0 && h > 0) {
+                    dwF bitwig = bitwigBar.get();
+                    dwF bar = holder.n_(0); // n_: child 0 = the pinned area's bar
+                    logOnce("bars-size", "scroll bars after layout: pinned bar " + size(bar) + ", arranger's bar " + size(bitwig));
+                }
+            }
+        }
+
+        private static String size(dwF w) {
+            return w == null ? "-" : "w=" + w.rtK() + " h=" + w.cBV() + " visible=" + w.KrW(); // rtK width, cBV height
+        }
+
         private final List<WeakReference<dYU>> resizers = new ArrayList<>();
 
         Area(aZJ panel, uVN root) {
@@ -560,6 +712,11 @@ public final class PinnedTracksHooks {
          * dragged height is set (so the hint's max is already "unlimited").
          */
         synchronized void relayoutAll() {
+            try {
+                scheduleBars();
+            } catch (Throwable t) {
+                problem("could not schedule the scroll bar update", t);
+            }
             for (int i = drops.size() - 1; i >= 0; i--) {
                 dwF w = drops.get(i).get();
                 if (w == null) {

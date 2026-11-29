@@ -35,9 +35,9 @@ The pin is stored with the project, because the comment is. Without the mod the 
 
 - **Own scrolling:** the pinned area has its own vertical scroll position, independent of the tracks below.
   The mouse wheel over the pinned area scrolls the pinned tracks, over the lower area the lower tracks.
-  All columns (headers, clip launcher, timeline) scroll together. The pinned area has its own scroll bar at its
-  right edge; the arranger's scroll bar now only runs along the lower area. A scroll bar shows a handle only when
-  there is something to scroll (pinned area made smaller than its tracks).
+  All columns (headers, clip launcher, timeline) scroll together. At the right edge the pinned area has its own
+  scroll bar, and the arranger's own scroll bar runs along the lower area only. Without pinned tracks the arranger's
+  scroll bar looks as before. (The bars take their place a few frames after a change, e.g. right after resizing.)
 - **Height:** at first the area is exactly as tall as its pinned tracks (+ line and gap) and grows/shrinks when you
   pin or unpin. **Drag the line or the 20 px gap** below the pinned tracks to set a height yourself (dragging just
   above the line, on the last track's lower edge, still resizes that track, as in Bitwig):

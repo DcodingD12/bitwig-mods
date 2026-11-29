@@ -500,7 +500,7 @@
 - Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
   two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
 
-## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.2 built; 0.2.0-dev.1 tested by the user (scroll bar and resizing had no effect)
+## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.3 built; 0.2.0-dev.2 tested by the user (resizing/room/drop OK, no scroll bars at all)
 
 Wish: chosen tracks stay fixed at the top of the arranger (own area under the ruler, divider), the rest scrolls below.
 The official Controller API can't change the UI layout at all -> only possible as a BML UI patch.
@@ -772,3 +772,23 @@ The official Controller API can't change the UI layout at all -> only possible a
 - Build: 31 hooks, round trip OK, 181 names OK on macOS 6.1.7, new field `Dgc.MRY` (JDx.Gef) checked in the map; no collision (566 hooks).
 - Only the user can check: the scroll bars' look and place (dUo needs the app), the wheel per area, dragging the line/gap, the empty space,
   drop-to-pin, and that Bitwig's own bar is gone without side effects (e.g. overlays/tools palette).
+
+### 0.2.0-dev.3 (user test of dev.2: resizing, room, drop-to-pin work; NO scroll bar visible at all, log shows both dUo were built)
+- Cause (code-proven part): dev.2 laid both dUo bars over the timeline column's scroll views, i.e. inside box5. In aGm, aGj.MgQ wraps box5
+  with aGm.Gef(box5) into the timeline editor + `MhB`, and `MhB.Gef` sets `wGt(true)` (horizontal scrolling on), `PJ3(false)`. With
+  horizontal scrolling `dVg.iK_` gives its content its own width (clamped to the content's min/max), not the visible width, and moves it
+  sideways -> the bars at box5's right edge are outside the visible part. (Vermutet, not measurable without the app: box5 is wider than the
+  view, as the timeline lanes are.) Bitwig's own bar was dropped at the same time (dev.2 hook `lower-bar-only`) -> no bar at all.
+- Fix: exactly where aZJ puts its bar: the overlay `dZo.beI(new dwF[] {LYs, bar})` (hook `scroll-bar-column`, REPLACE_CALL occ 1). The bar is
+  replaced by a column aligned RIGHT like the bar (`dwF.beI(JDx)`, JDx.Gef = RIGHT): [spacer top, holder (FixedHeight) + our dUo (pinned
+  model, same calls as aZJ), spacer, Bitwig's own dUo unchanged]. All 0 = Bitwig's look (probe). `Area.updateBars` (frame clock, 4 frames,
+  scheduled at install, after a drag and on pin changes): top = y of the timeline column's pinned dVg inside LYs (sum of `KLw()` over parents,
+  `oRH()`), h = its height (`cBV()`), gap = lower dVg's y - (top + h); only while the timeline column's pinned dYU is visible, else all 0.
+  Logs once: column installed, values placed, sizes after layout (w/h/visible of both bars). Bitwig's bar is never removed any more.
+- Wrong assumption found on the way: `Dix(n)` is NOT a fixed size: max = the widget's own max, min = max(n, natural min) (Bitwig uses it
+  as a minimum width for the launcher's scene scroller). The pinned bar's holder uses `FixedHeight` (min = pref = max). A hint directly on
+  a `dUo` would likely be ignored (dUo overrides iH_/mL_/nj_), hence the holder box.
+- dev.2's in-column bars removed (`withLowerBar` now only remembers the lower scroll view).
+- Probe 7c: bar column layout with stand-ins (all 0 = full-height Bitwig bar at x 590/w 10; with 30/80/22: pinned bar y 30 h 80, Bitwig's bar
+  y 132 h 168), Dix is only a minimum. Build: 31 hooks, round trip OK, 183 names OK on macOS 6.1.7; no collision (566 hooks).
+- Only the user can check: both bars visible at the right place; thumb sizes; the log line "scroll bars after layout".

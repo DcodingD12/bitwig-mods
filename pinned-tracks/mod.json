@@ -4,7 +4,7 @@
     "id": "pinned-tracks",
     "name": "Arranger: Pinned Tracks",
     "area": "Arranger",
-    "version": "0.2.0-dev.2",
+    "version": "0.2.0-dev.3",
     "author": "Silent Orbit",
     "description": "Keeps pinned tracks fixed at the top while the others scroll. Right-click > Pin to Top.",
     "documentation": "readme"

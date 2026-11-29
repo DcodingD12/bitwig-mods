@@ -1,3 +1,4 @@
+import com.bitwig.base.geom.JDx;
 import com.bitwig.base.geom.ijY;
 import com.bitwig.base.geom.mLC;
 import com.bitwig.base.geom.uXa;
@@ -44,6 +45,11 @@ import java.util.zip.ZipFile;
  *    the resize drag, a press on the pinned rows doesn't (dev.1 used 5 px: only the gap's bottom 5 px, proven here too).
  *    With the growable spacer below the rows (inside the scroll view), a dragged-taller area grows the scroll part and the
  *    line moves down; the rows stay on top (dev.1: the line stayed under the rows, the room went below the gap).
+ * 7c. (0.2.0-dev.3) Scroll bars: the column that replaces the bar in aZJ's overlay dZo [columns, bar]
+ *    ([spacer, holder with fixed height + pinned bar, spacer, Bitwig's bar], aligned RIGHT): all values 0 = Bitwig's bar
+ *    at full height (its old look); with values both bars get real size at the right place (stand-ins for dUo, which
+ *    needs the running app). Also: Bitwig's Dix is only a minimum (its max stays the widget's own), the mod's
+ *    FixedHeight-like hint really fixes the height.
  * 8. (0.2.0) Bytecode facts the hook relies on: only aGq overrides Xit() (true), qaW() appears once in each drop
  *    method, dKm has exactly one abstract method.
  *
@@ -93,6 +99,7 @@ public final class PinProbe {
         layout();
         paintArea();
         resizableArea();
+        scrollBarColumn();
         colour();
         columns(args.length > 0 ? args[0] : null, args.length > 1 ? args[1] : null);
         if (failures > 0) {
@@ -388,6 +395,79 @@ public final class PinProbe {
         same("with room: line at the bottom", laidOutHeight(lastWithLine) - 2, 278);
         areaInBox(0, 22f, true, 90);
         same("with room: natural height unchanged (90 + 22)", laidOutHeight(lastResizer), 112);
+    }
+
+    static HLP fixedHeight(long h) {
+        return new HLP() {
+            public long Gef(wQ1 n) { return h; }
+            public long beI(wQ1 n) { return h; }
+            public long sCA(wQ1 n) { return h; }
+        };
+    }
+
+    private static dXL sized(long wPref, long hMin, long hPref, long hMax) throws Exception {
+        dXL w = new dXL() {
+            @Override protected ijY iH_() { return new ijY(wPref, hPref); }
+            @Override protected ijY mL_() { return new ijY(wPref, hMin); }
+            @Override protected ijY nj_() { return new ijY(wPref >= 100 ? 100000 : wPref, hMax); } // a bar: fixed width (its thickness)
+            @Override protected ijY iI_() { return new ijY(wPref, hPref); }
+        };
+        call(w, dXL.class, "MgQ", new Class<?>[] {mLC.class}, mLC.Gef);
+        call(w, dwF.class, "H_", new Class<?>[0]);
+        return w;
+    }
+
+    private static long pos(dwF w, String getter) throws Exception {
+        return (Long) call(w, dwF.class, getter, new Class<?>[0]);
+    }
+
+    /** Builds what columnsWithBar builds, lays it out, returns {pinned bar y in column, h, Bitwig bar y, h, column x, w}. */
+    private static long[] barColumn(long top, long pinnedH, long gap) throws Exception {
+        dXL columns = sized(600, 10, 300, 100000);          // aZJ's columns (LYs)
+        dXL bitwigBar = sized(10, 10, 100, 1L << 40);       // stands in for aZJ's dUo: 10 wide, stretches
+        bitwigBar.beI(JDx.Gef);
+        dXL pinnedBar = sized(10, 10, 100, 1L << 40);
+        dXL holder = dXL.sSO();
+        holder.IvP(pinnedBar);
+        holder.Gef(fixedHeight(pinnedH));
+        dXL bars = dXL.sSO();
+        dZl t = bars.sCA(top);
+        t.MgQ(top);
+        bars.IvP(holder);
+        dZl m = bars.sCA(gap);
+        m.MgQ(gap);
+        bars.IvP(bitwigBar);
+        bars.beI(JDx.Gef);
+        dZo over = dZo.beI(new dwF[] {columns, bars});
+        over.beI(0L, 0L, 600L, 300L);
+        call(over, dZo.class, "iK_", new Class<?>[0]);
+        call(bars, dXL.class, "iK_", new Class<?>[0]);
+        call(holder, dXL.class, "iK_", new Class<?>[0]);
+        long pinnedY = pinnedH > 0 ? pos(holder, "KLw") + pos(pinnedBar, "KLw") : -1;
+        return new long[] {pinnedY, pinnedH > 0 ? laidOutHeight(pinnedBar) : 0, pos(bitwigBar, "KLw"), laidOutHeight(bitwigBar),
+                pos(bars, "um"), pos(bars, "rtK")};
+    }
+
+    private static void scrollBarColumn() throws Exception {
+        long[] none = barColumn(0, 0, 0);
+        same("all 0: Bitwig's bar from the top", none[2], 0);
+        same("all 0: Bitwig's bar full height", none[3], 300);
+        same("bar column at the right edge", none[4], 590);
+        same("bar column as wide as the bar", none[5], 10);
+        long[] placed = barColumn(30, 80, 22);
+        same("pinned bar at the pinned area's top", placed[0], 30);
+        same("pinned bar as tall as the pinned scroll view", placed[1], 80);
+        same("Bitwig's bar starts at the lower area", placed[2], 132);
+        same("Bitwig's bar takes the rest", placed[3], 168);
+        // Dix is only a minimum: a stretchable widget with Dix(80) in a 300 px box is not 80 px tall
+        dXL holder = dXL.sSO();
+        holder.IvP(sized(10, 10, 100, 1L << 40));
+        holder.Gef(new Dix(80));
+        dXL box = dXL.sSO();
+        box.IvP(holder);
+        box.beI(0L, 0L, 10L, 300L);
+        call(box, dXL.class, "iK_", new Class<?>[0]);
+        check("Dix is only a minimum (not a fixed height)", laidOutHeight(holder) != 80);
     }
 
     /** The y positions (of a sample) where a left press without modifiers makes the area's dYU start a drag. */
