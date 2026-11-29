@@ -85,6 +85,16 @@ public final class PinnedTracksActions implements ActionProvider {
         return out;
     }
 
+    /**
+     * Pins those of these tracks that can be pinned and aren't yet, as one undo step "Pin to Top"
+     * (used after a drop onto the pinned area). Returns how many were pinned.
+     */
+    static int pinTracks(List<sJU> tracks) {
+        List<sJU> targets = toPin(tracks);
+        apply(targets, true);
+        return targets.size();
+    }
+
     private static void apply(List<sJU> tracks, boolean pin) {
         if (tracks.isEmpty()) {
             return;

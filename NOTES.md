@@ -500,7 +500,7 @@
 - Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
   two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
 
-## Mod: pinned-tracks (Cubase "Divide Track List") – 0.1.0-dev.4 built; dev.1–dev.3 tested by the user
+## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.1 built (own scrolling, resizable, drop-to-pin); dev.1–dev.4 tested by the user
 
 Wish: chosen tracks stay fixed at the top of the arranger (own area under the ruler, divider), the rest scrolls below.
 The official Controller API can't change the UI layout at all -> only possible as a BML UI patch.
@@ -708,3 +708,42 @@ The official Controller API can't change the UI layout at all -> only possible a
 - `tools/make_uses.py` skips `javax/` like `java/` (needed for `javax.sound.midi`).
 - Open: Windows/Linux untested in Bitwig (Java MIDI may get no access to an input Bitwig holds: winmm / ALSA rawmidi);
   undo / "modified" flag unchecked.
+
+### 0.2.0-dev.1 (wishes: own scroll bar for the pinned area, drag its lower edge to resize with empty space, drop tracks there = pin)
+- Feasibility (from the code): (1) yes, (2a) yes, (2b) yes with one assumption (dragged tracks = selected tracks).
+- (1) Own scrolling: each column's pinned content is wrapped like `aGj.sCA` wraps the scrolling list (`dVg.MgQ`, `wGt(false)`, `PJ3(true)`,
+  `ymo(false)`, `Gef(dVI model)`, `Gef(Xit())`), but with our own model `dUD.beI(panel)` (one per `aZJ`, shared by the four columns, like
+  `aZJ.GwM` = `wBT()`). `Xit()` has NO row in BML's 6.1.4 map (`NO_ROW M aGj.Xit()Z` in translate) -> passed as `view instanceof aGq`
+  (only aGq overrides it, true; probe-checked). The wheel goes to the nearest scroll view under the mouse (timeline-wheel-zoom findings).
+  `dVg` can't be built without the running app (`drf.EO()` null) -> not probe-able.
+- (2a) Resize: Bitwig's `dYU` (track rows use it: `bvc.beI(dZS, zCn, lIU)`). Verified with Bitwig's classes (no app needed for dYU/dXL):
+  `dYU.beI(dZS.sCA)` = BOTTOM (dZS: beI OFF, Gef TOP, sCA BOTTOM); setters: `iMb(false)` horizontal resizing off, `BCC(false)`
+  `is_vert_resizing_enabled` off, `GwM(true)` `should_enable_vert_resizing_when_user_resizes`, `Hqm(false)`
+  `should_use_resized_height_when_resizing_disabled` off, `beI(5f)` handle size, `BBg(long)`/`sCA(long)` = `user_defined_pixel_height`
+  (`unz`), `wBT()` reads it. Height (`dYU.Gef(mbJ)`): resizing off -> content's own min/pref/max; on -> stored height clamped to content
+  [min `ohU`, max `mSD`]. Handle (`dYU.beI(eqx,DD,eqw,int)`): left button, no modifier, content min < max, BOTTOM, `wtb() || hdB()`.
+  Size overrides: `iH_` preferred, `mL_` min, `nj_` max; `a_(HLP)` = width hint, `Gef(HLP)` = height hint (`dwF.Heb(mLC)`); HLP methods:
+  `Gef` min, `beI` preferred, `sCA` max (`dwF.ohU/HMr/mSD`).
+  PROBLEM found before building: at natural height the dYU is as stretchable as the scrolling list -> `dXL` gave it half of the height (499/500).
+  Fix: `AreaHeight` hint on the drop box: min `MIN_AREA_PX` (34), preferred = pinned rows' preferred height (`dwF.iMb(mLC.Gef)`) + 22,
+  max = preferred until the user dragged, then 2^40. Probe: natural 62 (rows 40), list 937; dragged 300; min 34; handle active.
+  The lower edge is now the bottom of the gap (inside the dYU), not the last track's own edge (that was why dragging resized the track).
+  `HeightDrag` (dYW) -> `Area.setHeight`: renews every column's hint (fresh object -> `dwF.Gef(HLP)` relayouts; `dwF.eAJ()` itself can't be
+  used: `USES_MISMATCH` 6.1.4 `dve.oQi` vs 6.1.7 `eic`), then `BCC(true)` + `BBg(h)` on all four dYUs. Kept in `HEIGHTS` per project root
+  (`uVN`) while Bitwig runs; applied to rebuilt areas. Pinned row shown/hidden -> listener on its rule -> `Area.relayoutAll()`.
+- (2b) Drop into empty space: `PinDropBox extends dXL implements dKm` (dKm has one abstract method `beI(aaq,dKT)`) around [scroll, line] + gap.
+  Bitwig's drag session asks the widget under the mouse / its dKm parent; `bCf.beI(aaq,dKT)` only returns a `TrackInsertionPoint`, the move
+  is done generically by `dKk` -> the box returns `firstPinnedList.beI(x, y, UXW.beI, indexAfterLastPinned(root), dKT)` (Bitwig's own
+  "end of list" builder). In pinned lists `uVN.qaW()` (end index) in both drop methods -> after the last pinned track (REPLACE_CALL, 1+1 sites).
+  Pin: `dKk` asks `dKm.beI(aaq,dKT)` (our safe wrapper records the last pinned target and `aaq.Gef(WNY.class)` = track drag data, the class
+  `TrackInsertionPoint.sCA()` accepts) and after the drop calls `dKm.beI(ila,dKY)` (our safe wrapper) -> one-shot frame callback (`dsB.Gef(doe)`,
+  `dsB.beI()`) -> pin the arranger's selected tracks (`aZJ.ocs().UIe().sCA()`, as zoom-toggle) via `PinnedTracksActions.pinTracks` ("Pin to Top"
+  undo step; already pinned / not top-level skipped). All in try/catch; a failing pinned target ignores the drop.
+- Build: 29 hooks, round trip OK, 168 names OK on macOS 6.1.7 (6.0-6.1.3 still missing `bCf.HOV()`). UNRESOLVED new fields `LWw.MRY`
+  (mLC.Gef), `dYf.Hnt` (dZS.sCA), `JCt.cfM` (UXW.beI) checked by hand in the 6.1.4->6.1.7 map; `dWb.<init>` = dXL constructor. Windows/Linux packs
+  (fetched from BML release ZIPs for the 2026-11-28 check) are not on this machine -> not rechecked. No collision with 566 hooks of installed mods.
+- Overloads checked in the built bytecode (all nested classes). Probe additions: resizable area (same calls as the hook, own copy of the hint),
+  Xit overrides, qaW sites, dKm abstract count. Tests: `PinRule.indexAfterLastPinned`, `clampHeight`.
+- Untested in Bitwig: everything new. Main risks: dVg's own preferred height / scroll bar look; the wheel over a non-scrollable pinned area;
+  whether the drag session reaches `PinDropBox` over the empty space (vs. the list stretched to the viewport); "dragged = selected";
+  Bitwig's "scroll to track" for a pinned track (may scroll the lower area); a dragged height can only go back to natural by restarting.

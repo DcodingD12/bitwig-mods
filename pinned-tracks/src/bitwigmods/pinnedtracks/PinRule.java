@@ -22,6 +22,25 @@ public final class PinRule {
         return comment != null && PATTERN.matcher(comment).find();
     }
 
+    /**
+     * Where a track dropped into the pinned area's empty space goes: right after the last pinned track
+     * (index into the top level's track list, top to bottom). No pinned track: 0 (the very top).
+     */
+    public static int indexAfterLastPinned(java.util.List<String> comments) {
+        int last = -1;
+        for (int i = 0; i < comments.size(); i++) {
+            if (isPinned(comments.get(i))) {
+                last = i;
+            }
+        }
+        return last + 1;
+    }
+
+    /** A dragged height for the pinned area, never below {@code min} (logical pixels). */
+    public static long clampHeight(long dragged, long min) {
+        return Math.max(min, dragged);
+    }
+
     /** The comment with " #pin" added at the end, or unchanged if it's already there. */
     public static String withTag(String comment) {
         if (comment == null || comment.isEmpty()) {

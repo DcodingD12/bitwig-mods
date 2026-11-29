@@ -37,6 +37,11 @@ import java.util.zip.ZipFile;
  *    methods the mod guards (0.1.0-dev.2 crashed Bitwig there when dragging over the pinned area).
  * 6. The columns build top-level track lists outside kwH() only where the mod handles it (aGa.Gef -> bDO;
  *    0.1.0-dev.2 missed it: empty slot rows of pinned tracks in the lower clip launcher grid).
+ * 7. (0.2.0) The resizable pinned area (dYU + the mod's height hint, same calls as the hook) next to a stretchable
+ *    scrolling list: natural height = rows + line + gap (the list gets the rest), the edge handle is active, a dragged
+ *    height is used (taller = empty space), never below the minimum.
+ * 8. (0.2.0) Bytecode facts the hook relies on: only aGq overrides Xit() (true), qaW() appears once in each drop
+ *    method, dKm has exactly one abstract method.
  *
  * Run: sh tools/probe-pinned.sh   (prints PIN_PROBE_OK or fails)
  */
@@ -83,6 +88,7 @@ public final class PinProbe {
         rules();
         layout();
         paintArea();
+        resizableArea();
         colour();
         columns(args.length > 0 ? args[0] : null, args.length > 1 ? args[1] : null);
         if (failures > 0) {
@@ -272,6 +278,69 @@ public final class PinProbe {
         throw new NoSuchMethodException(start.getName() + "." + name);
     }
 
+    /** A box with given min / preferred / max height (100 wide), standing in for a stretchable widget. */
+    private static dXL flex(long min, long pref, long max) throws Exception {
+        dXL w = new dXL() {
+            @Override protected ijY iH_() { return new ijY(100, pref); } // preferred
+            @Override protected ijY mL_() { return new ijY(100, min); }  // minimum
+            @Override protected ijY nj_() { return new ijY(100, max); }  // maximum
+            @Override protected ijY iI_() { return new ijY(100, pref); }
+        };
+        call(w, dXL.class, "MgQ", new Class<?>[] {mLC.class}, mLC.Gef);
+        call(w, dwF.class, "H_", new Class<?>[0]);
+        return w;
+    }
+
+    private static long laidOutHeight(dwF w) throws Exception {
+        return (Long) call(w, dwF.class, "cBV", new Class<?>[0]);
+    }
+
+    static boolean probeUserSized = false;
+
+    /** dYU + height hint exactly as PinnedTracksHooks.pinnedArea / AreaHeight (constants 2 + 20, min 34). */
+    private static long[] areaInBox(int mode) throws Exception {
+        dXL box5 = dXL.unz(1);                          // like aGj's box5
+        dXL rows = flex(10, 40, 100000);                // stands in for the scroll view around the pinned rows
+        dXL drop = dXL.sSO();
+        drop.IvP(rows);
+        drop.sCA(22L);                                  // line 2 + gap 20 (painting checked in paintArea)
+        final dwF r = rows;
+        probeUserSized = mode > 0;
+        drop.Gef(new HLP() {
+            public long Gef(wQ1 n) { return 34; }                                                     // min
+            public long beI(wQ1 n) { return Math.max(34, r.iMb(mLC.Gef) + 22); }                      // preferred
+            public long sCA(wQ1 n) { return probeUserSized ? (1L << 40) : Math.max(34, r.iMb(mLC.Gef) + 22); } // max
+        });
+        dYU resizer = dYU.beI(dZS.sCA);
+        resizer.iMb(false);
+        resizer.beI(5f);
+        resizer.BCC(false);
+        resizer.GwM(true);
+        resizer.Hqm(false);
+        resizer.beI((dAc) drop);
+        if (mode == 1) { resizer.BCC(true); resizer.BBg(300L); }
+        if (mode == 2) { resizer.BCC(true); resizer.BBg(5L); }
+        dXL scrolling = flex(10, 2000, 100000);         // stands in for the scrolling list's view (Anf)
+        box5.IvP(resizer);
+        box5.IvP(scrolling);
+        box5.beI(0L, 0L, 100L, 1000L);
+        call(box5, dXL.class, "iK_", new Class<?>[0]);
+        boolean handle = resizer.hdB() && drop.ohU() < drop.mSD(); // dYU.beI(eqx,...) needs both for the lower edge
+        return new long[] {laidOutHeight(resizer), laidOutHeight(scrolling), handle ? 1 : 0};
+    }
+
+    private static void resizableArea() throws Exception {
+        long[] auto = areaInBox(0);
+        same("natural height = rows 40 + line/gap 22", auto[0], 62);
+        same("scrolling list gets the rest (1000 - 62 - 1 spacing)", auto[1], 937);
+        check("edge handle active at natural height", auto[2] == 1);
+        long[] dragged = areaInBox(1);
+        same("dragged height used (taller than the rows = empty space)", dragged[0], 300);
+        check("edge handle still active", dragged[2] == 1);
+        long[] tiny = areaInBox(2);
+        same("never below the minimum", tiny[0], 34);
+    }
+
     private static void colour() {
         SZB mixed = new SZB(0.15f, 0.16f, 0.17f, 1f);
         egG c = egG.beI("probe divider colour", mixed);
@@ -318,7 +387,7 @@ public final class PinProbe {
                     ClassModel m = ClassFile.of().parse(z.getInputStream(e).readAllBytes());
                     superOf.put(m.thisClass().asInternalName(), m.superclass().map(c -> c.asInternalName()).orElse(""));
                     String n = m.thisClass().asInternalName();
-                    if (n.equals("bCf") || n.startsWith("aG")) {
+                    if (n.equals("bCf") || n.startsWith("aG") || n.equals("dKm")) {
                         models.put(n, m);
                     }
                 } catch (Exception ignored) {
@@ -408,6 +477,48 @@ public final class PinProbe {
         Set<String> handledOutside = Set.of("aGa.Gef -> bDO", "aGa.beI -> bDY");
         check("track lists built outside kwH() are all handled " + outside, handledOutside.containsAll(outside));
         System.out.println("lists built outside kwH(): " + outside);
+
+        // 8. Xit(): only aGq overrides it, returning true (the hook passes "column is aGq" instead of calling it)
+        Set<String> xitOverrides = new TreeSet<>();
+        for (String c : models.keySet()) {
+            for (MethodModel mm : models.get(c).methods()) {
+                if (mm.methodName().stringValue().equals("Xit") && mm.methodType().stringValue().equals("()Z") && !c.equals("aGj")) {
+                    boolean returnsTrue = false;
+                    for (CodeElement ce : mm.code().get()) {
+                        if (ce instanceof java.lang.classfile.instruction.ConstantInstruction k && k.opcode() == java.lang.classfile.Opcode.ICONST_1) {
+                            returnsTrue = true;
+                        }
+                    }
+                    xitOverrides.add(c + (returnsTrue ? "=true" : "=?"));
+                }
+            }
+        }
+        check("only aGq overrides Xit(), with true " + xitOverrides, xitOverrides.equals(Set.of("aGq=true")));
+        // qaW() once per drop method
+        Map<String, Integer> qaw = new HashMap<>();
+        for (MethodModel mm : models.get("bCf").methods()) {
+            String sig = mm.methodName().stringValue() + mm.methodType().stringValue();
+            if (!guarded.contains(sig)) {
+                continue;
+            }
+            int n = 0;
+            for (CodeElement ce : mm.code().get()) {
+                if (ce instanceof InvokeInstruction ii && ii.name().stringValue().equals("qaW")) {
+                    n++;
+                }
+            }
+            qaw.put(sig.startsWith("beI(DD") ? "inner" : "outer", n);
+        }
+        check("qaW() once in each drop method (as hooked) " + qaw,
+                Integer.valueOf(1).equals(qaw.get("outer")) && Integer.valueOf(1).equals(qaw.get("inner")));
+        // dKm: one abstract method (the pinned area's drop box implements just that)
+        int abstracts = 0;
+        for (java.lang.reflect.Method m : Class.forName("dKm").getDeclaredMethods()) {
+            if (Modifier.isAbstract(m.getModifiers())) {
+                abstracts++;
+            }
+        }
+        same("dKm abstract methods", abstracts, 1);
     }
 
     private static boolean extendsClass(Map<String, String> superOf, String c, String base) {

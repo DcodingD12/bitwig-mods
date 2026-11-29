@@ -37,6 +37,23 @@ import bitwig.obf.m32;  // yes/no: ANY of its values is yes
 import bitwig.obf.sFY;  // yes/no: NOT its value
 import bitwig.obf.twa;  // a test for the widget tree search
 import bitwig.obf.uB1;  // a value (observable)
+import bitwig.obf.UXW;  // which part of a track list an insertion point is in (main tracks, effects, ...)
+import bitwig.obf.dAc;  // something a widget can hold as its content
+import bitwig.obf.dLi;  // a resize drag's details
+import bitwig.obf.dUD;  // a scroll model (offset, size)
+import bitwig.obf.dVI;  // what a scroll view takes as its model
+import bitwig.obf.dYP;  // horizontal resize edge
+import bitwig.obf.dYU;  // a box the user can resize by dragging its edge (like a track's lower edge)
+import bitwig.obf.dYW;  // what a dYU tells when the user drags its edge
+import bitwig.obf.dZS;  // vertical resize edge (OFF / TOP / BOTTOM)
+import bitwig.obf.doe;  // a callback that runs once per frame, before layout and painting
+import bitwig.obf.dre;  // one frame's time
+import bitwig.obf.dsB;  // Bitwig's frame clock
+import bitwig.obf.HLP;  // a size hint (min / preferred / max)
+import bitwig.obf.NVD;  // a change listener
+import bitwig.obf.wQ1;  // a widget's natural sizes, given to a size hint
+import com.bitwig.base.geom.mLC; // an axis (Gef = vertical)
+import com.bitwig.flt.document.core.iface.clipboard.track.WNY; // the kind of drag data tracks are
 import bml.api.Arg;
 import bml.api.At;
 import bml.api.Bml;
@@ -48,7 +65,10 @@ import com.bitwig.flt.document.core.master.sJU; // a track (channel) in the docu
 import com.bitwig.flt.widget.core.timeline.ju1; // base of Bitwig's timeline widgets (grid line colour)
 import com.bitwig.ramona.core.EO; // a property of a document object (here: a row's "visible")
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -86,6 +106,8 @@ public final class PinnedTracksHooks {
     static final long DIVIDER_PX = 2L;
     /** Height of the empty gap below that line, before the scrolling tracks, in logical pixels. Change freely. */
     static final long GAP_PX = 20L;
+    /** The pinned area can't be dragged smaller than this (line + gap + a bit of a track), logical pixels. */
+    static final long MIN_AREA_PX = DIVIDER_PX + GAP_PX + 12L;
 
     private PinnedTracksHooks() {
     }
@@ -103,6 +125,8 @@ public final class PinnedTracksHooks {
         final Map<dwF, uB1> rows = new WeakHashMap<>();
         /** MAIN only: switched on (a "yes" value added) if the pinned area could not be built: show every track here. */
         final m32 showAll;
+        /** PINNED only: the panel's pinned areas (set when this column's area is built). */
+        volatile Area area;
 
         ListInfo(Role role) {
             this.role = role;
@@ -120,6 +144,7 @@ public final class PinnedTracksHooks {
         final ListInfo pinned = new ListInfo(Role.PINNED); // this column's pinned list(s)
         ListInfo building;  // set while one of the two is being built (kwH)
         dwF pinnedContent;  // the pinned list(s) as built by the column, until the area is added
+        bCf firstPinned;    // one of this column's pinned top-level lists (for drop positions)
         final Build outer;  // a column build this one runs inside of (normally null), restored at the end
 
         /** view == null: an aGj this mod leaves alone (still pushed, so an outer build isn't lost). */
@@ -144,6 +169,9 @@ public final class PinnedTracksHooks {
 
     /** True for the top-level lists of the pinned areas. */
     static boolean isPinnedList(Object list) {
+        if (list instanceof PinDropBox) {
+            return true; // the pinned area's own drop target
+        }
         ListInfo info = list instanceof bCf l ? LISTS.get(l) : null;
         return info != null && info.role == Role.PINNED;
     }
@@ -168,6 +196,9 @@ public final class PinnedTracksHooks {
         }
         info = build.building;
         LISTS.put(list, info);
+        if (info == build.pinned && build.firstPinned == null) {
+            build.firstPinned = list;
+        }
         return info;
     }
 
@@ -316,17 +347,37 @@ public final class PinnedTracksHooks {
     }
 
     /**
-     * [[pinned list(s) of this column, divider line], gap], shown only while a pinned row is shown.
-     * Every column gets the same line and gap, so the rows below stay lined up across the columns.
-     * A box paints its background only over its spacers (full width) and gaps, never under its children
-     * (checked for track-spacer and in the probe), so two nested boxes give two colours:
-     * the inner box's spacer = the line (bar line colour), the outer box's spacer = the gap ("Grey 1",
-     * the colour of the empty track area and of the gaps between tracks).
+     * One column's pinned area (0.2.0):
+     *
+     *   dYU (resizable at its lower edge)
+     *     drop box (accepts drops into the empty space = pin, background "Grey 1" over the gap)
+     *       inner box (background = divider colour over the line)
+     *         scroll view (own vertical scroll model, shared by the four columns)
+     *           the pinned list(s) as built by the column (kwH)
+     *         line, DIVIDER_PX
+     *       gap, GAP_PX
+     *
+     * The dYU starts with its natural height (resizing off, "turn on when the user resizes" on, checked with
+     * Bitwig's classes: the handle is active and the height is the content's). When the user drags the lower
+     * edge (below the gap, so not the last track's own edge), every column's area gets that height; a taller
+     * area shows empty space, a smaller one scrolls. A box paints its background only over its spacers (full
+     * width), never under its children, so the two nested boxes give the line and the gap their colours.
      */
     private static dwF pinnedArea(Build build) {
         ListInfo info = build.pinned;
+        Area area = areaOf(build.panel, build.root);
+
+        dVg scroll = dVg.MgQ(build.pinnedContent);         // like aGj.sCA builds the scrolling list's view
+        scroll.wGt(false);                                 // no horizontal scrolling here (the lanes do it)
+        scroll.PJ3(true);                                  // vertical scrolling
+        scroll.ymo(false);
+        scroll.Gef((dVI) area.model);                      // our own model, shared by the four columns
+        // Same scroll bar setting as the column's own view (aGj.sCA passes Xit()): only aGq returns true, the base
+        // false (probe-checked). Not called directly: Xit() has no row in BML's 6.1.4 name map.
+        scroll.Gef(build.view instanceof aGq);
+
         dXL withLine = dXL.sSO();                          // top to bottom
-        withLine.IvP(build.pinnedContent);                 // framed by the column itself (kwH), like its scrolling list
+        withLine.IvP(scroll);
         withLine.sCA(DIVIDER_PX);                          // a fixed spacer = the divider line
         egG colour;
         try {
@@ -337,12 +388,238 @@ public final class PinnedTracksHooks {
         }
         withLine.beI((ekS) colour);
 
-        dXL area = dXL.sSO();
-        area.IvP(withLine);
-        area.sCA(GAP_PX);                                  // a fixed spacer = the gap
-        area.beI((ekS) build.view.mum().zzi());            // "Grey 1": empty track area / gaps between tracks
-        doI.beI(area.Afd(), info.anyShown);                // visible only while a pinned row is shown
-        return area;
+        PinDropBox drop = PinDropBox.create(build.firstPinned, build.root, build.panel);
+        drop.IvP(withLine);
+        drop.sCA(GAP_PX);                                  // a fixed spacer = the gap
+        drop.beI((ekS) build.view.mum().zzi());            // "Grey 1": empty track area / gaps between tracks
+        AreaHeight hint = new AreaHeight(area, build.pinnedContent);
+        drop.Gef(hint);                                    // height: natural until dragged, see AreaHeight
+
+        dYU resizer = dYU.beI(dZS.sCA);                    // BOTTOM edge
+        resizer.iMb(false);                                // no horizontal resizing
+        resizer.beI(5f);                                   // handle size, as a track's
+        resizer.BCC(false);                                // vertical resizing off = natural height ...
+        resizer.GwM(true);                                 // ... until the user drags the edge
+        resizer.Hqm(false);                                // natural height while resizing is off
+        resizer.beI(new HeightDrag(area));
+        resizer.beI((dAc) drop);
+        area.add(resizer);                                 // applies a height the user set before (this project)
+        area.addDrop(drop, hint);
+        info.area = area;
+
+        doI.beI(resizer.Afd(), info.anyShown);             // visible only while a pinned row is shown
+        return resizer;
+    }
+
+    // ---- pinned area per arranger panel: scroll model, the four resizers, the height ----------------
+
+    /** The pinned areas of one arranger panel (its four columns). */
+    static final class Area {
+        final uVN root;
+        final dUD model;
+        private final List<WeakReference<dYU>> resizers = new ArrayList<>();
+
+        Area(aZJ panel, uVN root) {
+            this.root = root;
+            this.model = dUD.beI(panel); // a scroll model like the panel's own vertical one (aZJ: dUD.beI(this))
+        }
+
+        private final List<WeakReference<dwF>> drops = new ArrayList<>();
+        private final List<AreaHeight> hints = new ArrayList<>();
+
+        synchronized void addDrop(dwF drop, AreaHeight hint) {
+            drops.add(new WeakReference<>(drop));
+            hints.add(hint);
+        }
+
+        /**
+         * Gives every column's drop box a fresh height hint: a new hint object makes dwF.Gef(HLP) lay the box out
+         * again (it compares and then invalidates). Used when pinned rows come or go (natural height) and before a
+         * dragged height is set (so the hint's max is already "unlimited").
+         */
+        synchronized void relayoutAll() {
+            for (int i = drops.size() - 1; i >= 0; i--) {
+                dwF w = drops.get(i).get();
+                if (w == null) {
+                    drops.remove(i);
+                    hints.remove(i);
+                } else {
+                    AreaHeight fresh = hints.get(i).copy();
+                    hints.set(i, fresh);
+                    w.Gef(fresh);
+                }
+            }
+        }
+
+        synchronized void add(dYU resizer) {
+            resizers.removeIf(r -> r.get() == null);
+            resizers.add(new WeakReference<>(resizer));
+            Long height = HEIGHTS.get(root);
+            if (height != null) {
+                resizer.BCC(true);
+                resizer.BBg(height);
+            }
+        }
+
+        boolean isUserSized() {
+            return HEIGHTS.containsKey(root);
+        }
+
+        /** The user dragged one column's edge: every column gets the height; kept for this project. */
+        synchronized void setHeight(long height) {
+            HEIGHTS.put(root, height);
+            relayoutAll(); // the hints' max is "unlimited" from now on
+            for (WeakReference<dYU> ref : resizers) {
+                dYU r = ref.get();
+                if (r != null) {
+                    r.BCC(true);
+                    r.BBg(height);
+                }
+            }
+        }
+    }
+
+    private static final Map<aZJ, Area> AREAS = Collections.synchronizedMap(new WeakHashMap<>());
+    /**
+     * The height the user dragged, per project (its top-level group), while Bitwig runs. Survives rebuilding
+     * the arranger (e.g. switching display profiles); after a restart the area starts at its natural height.
+     */
+    private static final Map<uVN, Long> HEIGHTS = Collections.synchronizedMap(new WeakHashMap<>());
+
+    static Area areaOf(aZJ panel, uVN root) {
+        synchronized (AREAS) {
+            Area area = AREAS.get(panel);
+            if (area == null || area.root != root) {
+                area = new Area(panel, root);
+                AREAS.put(panel, area);
+            }
+            return area;
+        }
+    }
+
+    /**
+     * Height hint of the drop box (the dYU's content). Checked with Bitwig's classes: without it, the area at its
+     * natural height would be as stretchable as the scrolling list and get half of the arranger's height.
+     * min = MIN_AREA_PX (the edge can be dragged smaller, the rows then scroll), preferred = the pinned rows +
+     * line + gap, max = preferred until the user dragged the edge (so the area doesn't grow on its own), then
+     * unlimited (so a dragged area can be taller than its rows: empty space). The dYU clamps a dragged height
+     * to [min, max] of its content.
+     */
+    static final class AreaHeight implements HLP {
+        private final Area area;
+        private final WeakReference<dwF> rows;
+
+        AreaHeight(Area area, dwF rows) {
+            this.area = area;
+            this.rows = new WeakReference<>(rows);
+        }
+
+        AreaHeight copy() {
+            return new AreaHeight(area, rows.get());
+        }
+
+        private long natural() {
+            dwF r = rows.get();
+            long h = r == null ? 0L : r.iMb(mLC.Gef); // preferred height of the pinned rows
+            return Math.max(MIN_AREA_PX, h + DIVIDER_PX + GAP_PX);
+        }
+
+        @Override
+        public long Gef(wQ1 sizes) { // min
+            return MIN_AREA_PX;
+        }
+
+        @Override
+        public long beI(wQ1 sizes) { // preferred
+            return natural();
+        }
+
+        @Override
+        public long sCA(wQ1 sizes) { // max
+            return area.isUserSized() ? (1L << 40) : natural();
+        }
+    }
+
+    /** What the pinned area's dYU calls while the user drags its lower edge. */
+    static final class HeightDrag implements dYW {
+        private final WeakReference<Area> area;
+
+        HeightDrag(Area area) {
+            this.area = new WeakReference<>(area);
+        }
+
+        @Override
+        public void beI(long size, dZS edge, dLi drag) {
+            try {
+                Area a = area.get();
+                if (a != null) {
+                    a.setHeight(PinRule.clampHeight(size, MIN_AREA_PX));
+                }
+            } catch (Throwable t) {
+                problem("could not resize the pinned area", t);
+            }
+        }
+
+        @Override
+        public void beI(long size, dYP edge, dLi drag) {
+            // horizontal resizing is off
+        }
+    }
+
+    // ---- dropping into the pinned area's empty space ----------------------------------------------
+
+    /**
+     * The box around the pinned list, the line and the gap. Bitwig's drag session asks the widget under the
+     * mouse (or its nearest parent that accepts drops, dKm) where a drop would go. Over the pinned area's
+     * empty space, the line and the gap that is this box: the answer is "right after the last pinned track",
+     * as a normal track insertion point of the pinned list (Bitwig moves the tracks itself). After the drop the
+     * dropped tracks get pinned (pinAfterDrop). Any failure: no drop here (null), never a crash.
+     */
+    static final class PinDropBox extends dXL implements dKm {
+        private WeakReference<bCf> list = new WeakReference<>(null);
+        private WeakReference<aZJ> panel = new WeakReference<>(null);
+        private uVN root;
+
+        static PinDropBox create(bCf list, uVN root, aZJ panel) {
+            PinDropBox box = new PinDropBox();
+            box.list = new WeakReference<>(list);
+            box.panel = new WeakReference<>(panel);
+            box.root = root;
+            box.init();
+            return box;
+        }
+
+        private void init() {
+            MgQ(mLC.Gef); // top to bottom, as dXL.sSO()
+            H_();
+        }
+
+        aZJ panel() {
+            return panel.get();
+        }
+
+        @Override
+        public OUi beI(aaq dragged, dKT position) {
+            try {
+                bCf l = list.get();
+                if (l == null || root == null) {
+                    return null;
+                }
+                return l.beI(position.wLf(), position.dvk(), UXW.beI, indexAfterLastPinned(root), position);
+            } catch (Throwable t) {
+                problem("could not compute a drop into the pinned area, the drop is ignored", t);
+                return null;
+            }
+        }
+    }
+
+    /** Index in the top level's track list right after the last pinned track (0 if none). */
+    static int indexAfterLastPinned(uVN root) {
+        List<String> comments = new ArrayList<>();
+        for (Object track : root.xDy()) { // xDy: the top level's tracks, top to bottom
+            comments.add(track instanceof sJU t ? t.wze() : null); // wze: comment
+        }
+        return PinRule.indexAfterLastPinned(comments);
     }
 
     /**
@@ -481,6 +758,20 @@ public final class PinnedTracksHooks {
             // argument Java picks lIU.beI(lIU) (builds a NEW combined value, adds nothing), found by the probe.
             pending.info().anyShown.beI(rule);
         }
+        ListInfo info = pending.info();
+        rule.addListener(new NVD() { // a pinned row shown/hidden: the area's natural height changed
+            @Override
+            public void eventOccurred(Object event) {
+                try {
+                    Area a = info.area;
+                    if (a != null) {
+                        a.relayoutAll();
+                    }
+                } catch (Throwable t) {
+                    problem("could not lay out the pinned area again", t);
+                }
+            }
+        });
         return rule;
     }
 
@@ -555,6 +846,32 @@ public final class PinnedTracksHooks {
         return Boolean.TRUE.equals(DROP_IN_PINNED.get()) ? 0 : group.IDq(); // IDq: number of effect tracks
     }
 
+    /** The "end of the list" index the drop position code uses: right after the last pinned track in a pinned list. */
+    private static int trackCount(uVN group) {
+        if (Boolean.TRUE.equals(DROP_IN_PINNED.get())) {
+            try {
+                return indexAfterLastPinned(group);
+            } catch (Throwable t) {
+                problem("could not find the last pinned track", t);
+            }
+        }
+        return group.qaW(); // what Bitwig does
+    }
+
+    @Hook(id = "drop-end-after-pinned", target = bCf.class,
+            method = "beI(LdKT;)Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;",
+            at = At.REPLACE_CALL, callOwner = uVN.class, call = "qaW()I", occurrence = 1)
+    public static int endIndex(uVN group) {
+        return trackCount(group);
+    }
+
+    @Hook(id = "drop-end-after-pinned-inner", target = bCf.class,
+            method = "beI(DDLdKT;)Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;",
+            at = At.REPLACE_CALL, callOwner = uVN.class, call = "qaW()I", occurrence = 1)
+    public static int endIndexInner(uVN group) {
+        return trackCount(group);
+    }
+
     @Hook(id = "drop-no-effects-1", target = bCf.class,
             method = "beI(LdKT;)Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;",
             at = At.REPLACE_CALL, callOwner = uVN.class, call = "IDq()I", occurrence = 1)
@@ -599,16 +916,32 @@ public final class PinnedTracksHooks {
     }
 
     private static OUi dropTarget(dKm target, aaq dragged, dKT position) {
+        OUi result;
         try {
-            return target.beI(dragged, position); // what Bitwig does
+            result = target.beI(dragged, position); // what Bitwig does
         } catch (RuntimeException | LinkageError e) {
             if (!isPinnedList(target)) {
                 throw e; // not ours: Bitwig's own behaviour
             }
             problem("drag & drop over the pinned tracks failed, the drop is ignored", e);
-            return null;
+            result = null;
         }
+        if (isPinnedList(target)) {
+            boolean tracks = false;
+            try {
+                tracks = result != null && dragged != null && dragged.Gef(WNY.class); // dragging tracks?
+            } catch (Throwable t) {
+                problem("could not check what is being dragged", t);
+            }
+            lastPinnedQuery = new WeakReference<>(target);
+            lastPinnedQueryTracks = tracks;
+        }
+        return result;
     }
+
+    /** The last pinned target Bitwig's drag session asked, and whether that was a drop of tracks there. */
+    private static volatile WeakReference<Object> lastPinnedQuery = new WeakReference<>(null);
+    private static volatile boolean lastPinnedQueryTracks = false;
 
     @Hook(id = "drag-safe-feedback", target = dKk.class, method = "beI(LdKT;)V",
             at = At.REPLACE_CALL, callOwner = dKm.class, call = "beI(Lila;LOUi;)V", occurrence = 1)
@@ -637,12 +970,78 @@ public final class PinnedTracksHooks {
             at = At.REPLACE_CALL, callOwner = dKm.class, call = "beI(Lila;LdKY;)V", occurrence = 1)
     public static void safeDrop(dKm target, ila feedback, dKY drop) {
         try {
-            target.beI(feedback, drop); // what Bitwig does
+            target.beI(feedback, drop); // what Bitwig does (dKk has just done the drop itself)
         } catch (RuntimeException | LinkageError e) {
             if (!isPinnedList(target)) {
                 throw e;
             }
             problem("dropping onto the pinned tracks failed, the drop is ignored", e);
+        }
+        try {
+            if (isPinnedList(target) && lastPinnedQueryTracks && lastPinnedQuery.get() == target) {
+                lastPinnedQueryTracks = false;
+                pinAfterDrop(panelOf(target));
+            }
+        } catch (Throwable t) {
+            problem("could not pin the dropped tracks", t);
+        }
+    }
+
+    private static aZJ panelOf(Object target) {
+        if (target instanceof PinDropBox box) {
+            return box.panel();
+        }
+        return target instanceof bCf list && list.QDQ() instanceof aZJ panel ? panel : null; // QDQ: the list's panel
+    }
+
+    /**
+     * Tracks dropped onto the pinned area get pinned, on the next frame (after Bitwig's drop is completely done),
+     * as one undo step "Pin to Top". Dragging track headers drags the selected tracks, so these are the arranger's
+     * selected tracks at that moment (only top-level tracks that aren't pinned yet).
+     */
+    static void pinAfterDrop(aZJ panel) {
+        if (panel == null) {
+            return;
+        }
+        PinAfterDrop job = new PinAfterDrop(panel);
+        job.clock = dsB.Gef(job); // run aboutToPaint once, on the next frame
+    }
+
+    static final class PinAfterDrop implements doe {
+        private final WeakReference<aZJ> panel;
+        volatile dsB clock;
+
+        PinAfterDrop(aZJ panel) {
+            this.panel = new WeakReference<>(panel);
+        }
+
+        @Override
+        public void aboutToPaint(dre frame) {
+            try {
+                if (clock != null) {
+                    clock.beI(); // unregister: once is enough
+                    clock = null;
+                }
+            } catch (Throwable t) {
+                problem("could not stop the frame callback", t);
+            }
+            try {
+                aZJ p = panel.get();
+                aGq headers = p == null ? null : p.ocs();          // the arranger's track view
+                List<?> selected = headers == null || headers.UIe() == null ? null : headers.UIe().sCA(); // selected tracks
+                if (selected == null) {
+                    return;
+                }
+                List<sJU> tracks = new ArrayList<>();
+                for (Object track : selected) {
+                    if (track instanceof sJU t) {
+                        tracks.add(t);
+                    }
+                }
+                PinnedTracksActions.pinTracks(tracks);
+            } catch (Throwable t) {
+                problem("could not pin the dropped tracks", t);
+            }
         }
     }
 

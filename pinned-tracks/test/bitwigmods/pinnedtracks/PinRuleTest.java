@@ -41,6 +41,19 @@ public final class PinRuleTest {
         same("nothing to remove", PinRule.withoutTag("  spaced  "), "  spaced  ");
         same("round trip", PinRule.withoutTag(PinRule.withTag("Bass  line")), "Bass  line");
 
+        // Drop position "right after the last pinned track"
+        same("no tracks", String.valueOf(PinRule.indexAfterLastPinned(java.util.List.of())), "0");
+        same("none pinned", String.valueOf(PinRule.indexAfterLastPinned(java.util.Arrays.asList("a", null, "b"))), "0");
+        same("first pinned", String.valueOf(PinRule.indexAfterLastPinned(java.util.List.of("#pin", "a", "b"))), "1");
+        same("pinned with gaps", String.valueOf(PinRule.indexAfterLastPinned(java.util.Arrays.asList("#pin", "a", "x #pin", null))), "3");
+        same("last pinned", String.valueOf(PinRule.indexAfterLastPinned(java.util.List.of("a", "#pin"))), "2");
+        same("#pinned doesn't count", String.valueOf(PinRule.indexAfterLastPinned(java.util.List.of("#pin", "#pinned"))), "1");
+
+        // Height clamp
+        same("height above min", String.valueOf(PinRule.clampHeight(120, 42)), "120");
+        same("height below min", String.valueOf(PinRule.clampHeight(5, 42)), "42");
+        same("negative height", String.valueOf(PinRule.clampHeight(-30, 42)), "42");
+
         if (failures > 0) {
             System.out.println("PINRULE_TESTS_FAILED " + failures);
             System.exit(1);
