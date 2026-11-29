@@ -11,6 +11,7 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) that run on [**
 | [**Pinned Tracks**](pinned-tracks/README.md) | Like Cubase's "Divide Track List": pinned tracks stay fixed at the top of the arranger with their own scrolling and adjustable height, the rest scrolls below. Drag tracks in to pin, out to unpin. |
 | [**Mixer: Hide Tracks**](mixer-hide/README.md) | An eye button in the mixer hides the selected tracks there; the arranger stays as it is. |
 | [**Mixer: Master Track Always Visible**](master-strip/README.md) | The master track's mixer channel stays at the right edge of the window, with a tall resizable fader and an on/off button in the bottom bar. |
+| [**Export: Bypass Master Effects**](bypass-master-effects/README.md) | An option in Export Audio switches the master track's devices off for the export and on again afterwards. |
 | [**Knob Fine Wheel**](knob-fine-wheel/README.md) | Mouse wheel over a device knob, a plug-in parameter knob, a track volume fader or pan changes the value in small steps. |
 | [**Browser Preview Volume**](browser-preview-volume/README.md) | Right-click the browser's preview volume slider and map it to a MIDI controller knob or fader, like a Bitwig mapping. |
 
@@ -20,7 +21,7 @@ All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). O
 
 - Bitwig Studio **6.1.2 – 6.1.7** on **macOS**.
 - [Patch Bay](https://github.com/shaboogen-dev/Patchbay) with BML. The mods don't run without it.
-- **Framework: Actions and Menus** (`action-menu-composition-framework`), enabled, for Track Height Lock, Track Spacer, Zoom Toggle, Pinned Tracks, Mixer: Hide Tracks and Mixer: Master Track Always Visible. Timeline Wheel Zoom, Knob Fine Wheel and Browser Preview Volume don't need it.
+- **Framework: Actions and Menus** (`action-menu-composition-framework`), enabled, for Track Height Lock, Track Spacer, Zoom Toggle, Pinned Tracks, Mixer: Hide Tracks and Mixer: Master Track Always Visible. Timeline Wheel Zoom, Knob Fine Wheel, Browser Preview Volume and Export: Bypass Master Effects don't need it.
 - Pinned Tracks runs on Bitwig 6.1.4 and 6.1.7 only (a method it needs is missing in older versions).
 
 ## Installation
@@ -39,6 +40,7 @@ All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). O
 - **Pinned Tracks:** right-click a top-level track > *Pin to Top* / *Unpin*. Stored as `#pin` in the comment; undoable. Pinned tracks sit between the ruler and the scrolling tracks in every arranger column (track headers, timeline, clip launcher), followed by a thin divider in the bar line colour and a 20 px gap. They can be reordered by drag and drop within the pinned area. The pinned area scrolls on its own (with its own scroll bar when needed) and its lower edge can be dragged to resize it (empty space when taller; the height is not saved). Drag tracks into it to pin them, drag them back into the lower area to unpin them (two undo steps).
 - **Mixer: Hide Tracks:** select tracks and click the eye above the mixer's section icons to hide them; click again (or with no track selected) to show them. Also in the track's right-click menu. Stored as `#mixhide` in the comment; not part of Undo.
 - **Mixer: Master Track Always Visible:** the master channel sits at the right edge; the button with the fader and "M" in the bottom bar shows or hides it. Drag the grip line above the fader to change its height (not saved).
+- **Export: Bypass Master Effects:** in *Export Audio*, tick **Bypass master effects** under *Options*. The master track's devices are off during the export only.
 - **Knob Fine Wheel:** turn the wheel over a knob, volume fader or pan control: 0.5 % of the range per notch, 0.1 % with Shift. Knobs for whole numbers move one step per notch.
 - **Browser Preview Volume:** select a sample, right-click the preview volume slider > **Map to Controller**, turn a knob. The **×** next to the mapping removes it. Not saved: assign again after every start of Bitwig; connect the controller before starting.
 

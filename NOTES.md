@@ -989,3 +989,56 @@ The official Controller API can't change the UI layout at all -> only possible a
 - Checks: Java test, probe-master, build, offline PREPARE_OK. Names OK on macOS 6.0-6.1.7 and Windows/Linux 6.0-6.1.7
   (maps of BML 0.36.0-dev.17; Windows/Linux packs reused from the earlier download, hashes found in each map.json);
   all remaining UNRESOLVED fields/classes present in all packs.
+
+## Mod: listen-bus (source not committed; dropped from out/ in favour of bypass-master-effects) (one button: master through a "Listen Bus" effect track) – 0.2.0-dev.1 (menu row NOT tested; 0.1.0-dev.2 routing reported working)
+- Wish (2026-11-29): a listen bus like Studio One; monitoring plug-ins stay out of the export. Way A: Bitwig's own routing
+  (way B, if A fails: switch master plug-ins off during export).
+- Routing API (6.1.7, read only): track channel `PiT` (`GJy.np2()` = master, `GJy.iUU()` = effect tracks,
+  `GJy.beI(-1, (Eoh) null)` = Create Effect Track). Output chooser `PiT.kWU()` (`uZU`: `mEL()` current, `scr()` = No output,
+  copy with `beI(sUG|yC3|nGe)` from `BMm.mEL()` / `GxL.jTT()` / `kLL.mEL()`, else `BBg(yHf.VNw())`). Input chooser
+  `PiT.qa()` (`jN`: `beI(wtA)`, `BZt()`, `scr()`). `PiT.t1i()` = post-fader source, `JVj()` = pre, `xx()` = "to this track".
+  Monitor `PiT.beI(fS)`: `fS.beI` OFF, `Gef` AUTO, `sCA` ON.
+- PITFALL: `jN.beI(master.t1i())` without the `(wtA)` cast picks the protected raw setter `beI(SMn)`.
+- Button: ENTRY + WRAP_RETURN on `alC.Gef(aCZ)` = right icon group of the bottom bar (`aCZ.frp()` is the WHOLE bar;
+  master-strip replaces the call to `alC.Gef` there, so its button sits left of ours).
+- Checks: Java test, build + round trip, names macOS 6.0-6.1.7 OK (fields `fS.Gef/sCA`, `Xyf.beI` unresolved by the tool,
+  rows present in all macOS packs). Offline check on a COPY of BML 0.36.0-dev.17 with the 57 enabled mods + listen-bus:
+  PREPARE_OK. Windows/Linux names not checked.
+- Open (only in Bitwig): button and icon appear; routing as intended (Studio / hardware output copied); effect track accepts
+  "Master (Post)"; no double sound or feedback; EXPORT of Project Master without the bus plug-ins (also with the master
+  on "No output"); Undo/Redo; second window / project switch (button light); channel next to the master (not built).
+
+### 0.1.0-dev.2 (user test of dev.1: button at the far left; the first click CRASHED Bitwig)
+- Log: `PiT.qa()` is null on an effect track -> NPE. The track's audio input chooser is `PiT.kT()` (controller API
+  `sourceSelector`); `qa()` is a device's input. Supersedes `qa()` above.
+- The crash itself: `CmH.cov()` (undo) called from the click -> fatal "beginChanges was called indicating an instantaneous
+  change but the change was not completed ... Undo Listen Bus On". NEVER use `cov()` there: restore by hand and close the
+  step. (track-height-lock and pinned-tracks call `cov()` in their error paths: same risk, unchanged.)
+- Seen in the log: creating the track, copying the master's output and "No output" ran before the NPE.
+
+### 0.2.0-dev.1 (user test of dev.2: works; wish: no icon, a menu row next to Add Group/FX/Audio Track instead)
+- Headphones button, icon and the dependency on Actions and Menus removed (its rows only go to the bottom of a menu).
+- The four "Add ... Track" rows (`aCZ.wGt/Heb/iMb/PJ3`) are added with `dMt.beI(dwF, dom)` in `aZJ.beI(dMt,DD,eqw)`
+  (arranger), `bBY.beI(dMt,DD,eqw)` (add-track area) and `bnG.beI(dMt,dwF,bju,yAn)` (track menu, "Add Track").
+  ENTRY notes the project, REPLACE_CALL on the 4th such call adds our row (`dMt.beI(String, Runnable)`) after it.
+
+## Mod: bypass-master-effects (Export Audio option) – 0.1.0-dev.2, released
+- User test (6.1.7 macOS): option and spacing good. Log: an export switched 3 master devices off before
+  `BounceTask.doStartAfterRealtime()` and on again after `clearBypassTracksAfterRendering()`. Cancel/failure untested.
+- Name check 0.1.0-dev.2 (2026-11-29, BML 0.36.0-dev.17 maps; Windows/Linux packs from the earlier download, hashes
+  found in each map.json): 30 names OK on macOS 6.0-6.1.7 and Windows/Linux 6.0-6.1.7, nothing UNRESOLVED.
+- Wish (2026-11-29): export through a clean master chain. The user had listen-bus deleted from out/ (source folder kept).
+- PITFALL: the 15th `dXL.IvP` in `cKJ.Gef(bMt)` ("Open target folder", Bitwig's last option) is replaced by
+  `stem-export-bus-fx` (it adds "Stems include group, return and master effects") -> preparation stops.
+- 0.1.0-dev.1 appended the checkbox BEFORE_RETURN, i.e. after the column's closing 10 px gap (user: bigger spacing).
+  0.1.0-dev.2: REPLACE_CALL on the 4th `dXL.sCA(J)` (that gap) adds the checkbox right before it.
+- PITFALL: `stem-export-bus-fx` also replaces `lKW.Gef(rll)` in `CmH.Gef` and starts its own task per stem
+  (subclass of `lKW`). So: ENTRY on `CmH.Gef` takes the request, ENTRY on `Arq.Gef(rll)` switches off per `lKW`.
+- Export window `cKJ`: built in `Gef(bMt)`, OK ends in `beI(List,String[])` ->
+  `bMt.beI(..21 args)` -> `CmH.Gef(..)` creates the task `lKW` (extends `Arq`) and starts it with `Gef(rll)`.
+  Every end of a task goes through `Arq.beI(boolean, String)` (read from the code, cancel included).
+- Checkbox `dAW.PJ3(label)` (toggles itself, state `mm2()`). Master devices `PiT.YQe().IvP()`, power switch
+  `sgH.GAx()` (`EF1`: `dvk()` / `Gef(boolean)`), the same value the controller API's `Device.getEnabled()` wraps.
+- Checks: build + round trip, names macOS 6.0-6.1.7, offline check on a BML copy PREPARE_OK.
+- Open (only in Bitwig): the option appears; the switches take effect BEFORE rendering starts; switched on again after
+  finish, cancel and error; no crash from changing the document at those moments; plug-in latency/tails.
