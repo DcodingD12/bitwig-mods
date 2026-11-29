@@ -55,9 +55,17 @@ The pin is stored with the project, because the comment is. Without the mod the 
   they move right after the last pinned track and get pinned (`#pin`).
 - Dropping a track **between pinned tracks** also pins it, at that position.
 - Moving and pinning are two undo steps (Bitwig's move, then "Pin to Top"): Cmd+Z twice undoes both.
-- Bitwig drags the **selected** tracks when you drag track headers; these are the tracks that get pinned.
+- Exactly the tracks you drag get pinned (taken from Bitwig's own drag data, not from the selection).
   Only top-level tracks can be pinned (a track dragged out of a group lands at the top level first).
   Dropping clips, devices or files doesn't pin anything.
+
+## Drag tracks out of the pinned area
+
+- Drag a pinned track (or several) into the **lower area** (onto other tracks, the empty space below them or the
+  "+" area): it lands where you drop it and gets unpinned (`#pin` removed, also a hand-written one).
+- Moving and unpinning are two undo steps (Bitwig's move, then "Unpin"): Cmd+Z twice puts it back and pins it again.
+- Only the dragged tracks are unpinned. Dragging inside the lower area never changes any pin; reordering inside the
+  pinned area never unpins. Cancelling a drag (Esc, or dropping where nothing can go) changes nothing.
 
 ## Reordering
 
@@ -65,8 +73,7 @@ The pin is stored with the project, because the comment is. Without the mod the 
   This changes the track order of the project, as dragging always does in Bitwig. Bitwig's orange insertion line
   shows where the track will go, also in the pinned area (and under the last pinned track when you drop into the
   empty space).
-- Dragging into the lower area does **not** unpin: a pinned track dragged there moves in the project's order
-  but stays pinned (it shows up in the pinned area again). Use **Unpin** for that.
+- Dragging a pinned track into the lower area unpins it (see below).
 - If dragging over the pinned area ever fails, the drop is ignored (and noted in Bitwig's log) instead of
   crashing Bitwig (0.1.0-dev.2 crashed there in projects with effect tracks; fixed in 0.1.0-dev.3).
 

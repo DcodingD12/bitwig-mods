@@ -500,7 +500,7 @@
 - Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
   two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
 
-## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.5 built; 0.2.0-dev.4 tested by the user ("passt soweit": bars OK, line missing in the pinned area)
+## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.6 built; 0.2.0-dev.5 tested by the user (all OK except: dragging a pinned track down keeps it pinned)
 
 Wish: chosen tracks stay fixed at the top of the arranger (own area under the ruler, divider), the rest scrolls below.
 The official Controller API can't change the UI layout at all -> only possible as a BML UI patch.
@@ -840,3 +840,22 @@ The official Controller API can't change the UI layout at all -> only possible a
 - Probe 8b: aZJ.XzC uses aGq.rcd; aZD.beI(ijY,OUi) calls XzC/beI(OUi) once each; dVg.iK_ writes dUD.beI(JJ).
 - Build: 37 hooks, round trip OK, 211 names OK on macOS 6.1.7; no collision (566 hooks).
 - Untested in Bitwig: the line in the pinned area (rows and empty space), the bar appearing/disappearing.
+
+### 0.2.0-dev.6 (wish: dropping a pinned track into the lower area unpins it, mirror of drop-to-pin)
+- Dragged tracks (PROVEN in bytecode): Bitwig's track drag data is the track clipboard `PPR` (`PPR.beI(List, UXW)`, `jTs()` = the tracks, the list
+  Bitwig moves). `aaq.Gef(Class)` = the data is (or holds) that kind (`sxg.Gef`: isAssignableFrom or contained `SWV` items), `aaq.sCA(Class)` = that
+  part. dev.2-dev.5 pinned the arranger's SELECTED tracks after a drop if `aaq.Gef(WNY.class)`; but WNY is also implemented by device data (`JSA`,
+  `qAF`) and clip data (`clip.YEs`) -> a device dropped into the empty space could pin the selected track. Now pin AND unpin use exactly the
+  PPR tracks; non-PPR drops do nothing (probe 8c).
+- Executed drop (PROVEN): `dKk.beI(dKY)` reads its pending drop action `ila` (field `Heb`); non-null -> `ila.Gef(null)` carries the drop out;
+  null -> rejected. Either way it then calls `dKm.beI(ila, dKY)` (our `safeDrop`) -> we act only if `ila != null`. Esc / no drop: no call at all.
+- Area of a target (`areaOf`): `PinDropBox` -> PINNED; a list -> role of the nearest top-level list up the parent chain (also group lists inside
+  it, and widgets inside the lists); else null (nothing happens). Each query stores {target, area, PPR tracks if accepted}; the drop must match the
+  last query's target. Next frame (`TagAfterDrop`, frame clock): PINNED -> `pinTracks` (top-level, not yet pinned), MAIN -> `unpinTracks` (every
+  dragged track with the tag, any level, also hand-written). Undo: Bitwig's move + our step = 2 Cmd+Z. Reorder inside pinned: already pinned ->
+  no step; moves inside the lower area: not pinned -> no step. Effect/master zone: part of the lower list; if Bitwig rejects, ila is null.
+- Insertion line generalised: the line goes on a row shown in the area the mouse is over (top-level tracks: pinned <-> pinned area), flipping
+  between "top of the next track" and "bottom of the previous track" (`aZJ.beI(TIP)` replacement) both ways; fixes a lower-area drop next to a
+  pinned track drawing the line in the pinned area (dev.5 would have done that).
+- Log: "pinned/unpinned N of M dropped track(s) (dropped on the ... area)", drag lines now include "tracks dragged: N".
+- Build: 37 hooks, round trip OK, 211 names OK on macOS 6.1.7. Untested in Bitwig: unpin by dropping, multi-track drags, group drags, the line.

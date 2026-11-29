@@ -57,6 +57,8 @@ import java.util.zip.ZipFile;
  * 8b. (0.2.0-dev.5) The insertion line's clip (aZJ.XzC) is the header column's scrolling view (aGq.rcd), so the pinned
  *    area above it was cut off; aZD.beI(ijY, OUi) calls XzC() and beI(OUi) once each (as hooked); dVg.iK_ writes the
  *    model's visible/content sizes (dUD.beI(JJ)) that the scroll bar's auto-hide reads.
+ * 8c. (0.2.0-dev.6) Only Bitwig's track drag data (PPR) pins/unpins after a drop: device/clip data are droppable on
+ *    track insertion points (WNY) but are no PPR.
  * 8. (0.2.0) Bytecode facts the hook relies on: only aGq overrides Xit() (true), qaW() appears once in each drop
  *    method, dKm has exactly one abstract method.
  *
@@ -759,6 +761,17 @@ public final class PinProbe {
             }
         }
         same("dKm abstract methods", abstracts, 1);
+
+        // 8c (dev.6): only track drag data (PPR) pins/unpins; device and clip data are WNY (droppable on track
+        // insertion points) but not PPR
+        check("PPR (track data) is WNY", Class.forName("com.bitwig.flt.document.core.iface.clipboard.track.WNY")
+                .isAssignableFrom(Class.forName("com.bitwig.flt.document.core.iface.clipboard.track.PPR")));
+        for (String other : new String[] {"com.bitwig.flt.document.core.iface.clipboard.device.JSA",
+                "com.bitwig.flt.document.core.iface.clipboard.device.qAF", "com.bitwig.flt.document.core.iface.clipboard.clip.YEs"}) {
+            Class<?> c = Class.forName(other, false, PinProbe.class.getClassLoader());
+            check(other + " is not track data (PPR)",
+                    !Class.forName("com.bitwig.flt.document.core.iface.clipboard.track.PPR").isAssignableFrom(c));
+        }
 
         // 8b
         check("aZJ.XzC() (insertion line clip) is taken from aGq.rcd() (the scrolling view)",

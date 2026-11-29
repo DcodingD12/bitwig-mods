@@ -61,7 +61,7 @@ import bitwig.obf.wQ1;  // a widget's natural sizes, given to a size hint
 import com.bitwig.base.geom.mLC; // an axis (Gef = vertical)
 import com.bitwig.base.geom.uXa; // a rectangle: uXa(x, y, w, h); MgQ() x, BBg() y, unz() w, Anf() h
 import com.bitwig.base.geom.IqI; // a point: MgQ() x, Anf() y
-import com.bitwig.flt.document.core.iface.clipboard.track.WNY; // the kind of drag data tracks are
+import com.bitwig.flt.document.core.iface.clipboard.track.PPR; // dragged/copied tracks (jTs() = the tracks)
 import bml.api.Arg;
 import bml.api.At;
 import bml.api.Bml;
@@ -1228,25 +1228,75 @@ public final class PinnedTracksHooks {
             problem("drag & drop over the pinned tracks failed, the drop is ignored", e);
             result = null;
         }
-        lastQueryPinned = isPinnedList(target);
-        if (lastQueryPinned) {
-            logDrag("drag over the pinned area: " + describe(target) + " -> " + describe(result));
-        }
-        if (isPinnedList(target)) {
-            boolean tracks = false;
-            try {
-                tracks = result != null && dragged != null && dragged.Gef(WNY.class); // dragging tracks?
-            } catch (Throwable t) {
-                problem("could not check what is being dragged", t);
+        try {
+            Role area = areaOf(target);
+            lastQueryArea = area;
+            lastQueryPinned = area == Role.PINNED;
+            List<sJU> tracks = result == null ? List.of() : draggedTracks(dragged);
+            lastQuery = new Query(new WeakReference<>(target), area, tracks);
+            if (lastQueryPinned) {
+                logDrag("drag over the pinned area: " + describe(target) + " -> " + describe(result) + ", tracks dragged: " + tracks.size());
             }
-            lastPinnedQuery = new WeakReference<>(target);
-            lastPinnedQueryTracks = tracks;
+        } catch (Throwable t) {
+            lastQuery = null;
+            problem("could not check where tracks are dragged to", t);
         }
         return result;
     }
 
     /** True while the drag session's latest question went to the pinned area (for the insertion line). */
     private static volatile boolean lastQueryPinned = false;
+    /** The area of the drag session's latest question (PINNED, MAIN or null = elsewhere). */
+    private static volatile Role lastQueryArea = null;
+
+    /** The drag session's latest question: its target, that target's area and the dragged tracks (empty: no track drag). */
+    private record Query(WeakReference<Object> target, Role area, List<sJU> tracks) {
+    }
+
+    private static volatile Query lastQuery = null;
+
+    /**
+     * The area a drop target belongs to: the pinned area's drop box -> PINNED; a track list -> the role of the nearest
+     * top-level list it is (or sits in: a group's list inside a top-level list); anything else -> null.
+     */
+    static Role areaOf(Object target) {
+        if (target instanceof PinDropBox) {
+            return Role.PINNED;
+        }
+        if (!(target instanceof dwF widget)) {
+            return null;
+        }
+        for (dwF w = widget; w != null; w = w.oRH()) { // oRH: parent
+            if (w instanceof bCf list) {
+                ListInfo info = LISTS.get(list);
+                if (info != null) {
+                    return info.role;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The tracks being dragged: track drags carry Bitwig's track clipboard data (PPR, jTs() = the tracks, which is what
+     * Bitwig moves). Clips, devices, files etc. are not PPR -> empty list: such drops never pin or unpin.
+     */
+    static List<sJU> draggedTracks(aaq dragged) {
+        if (dragged == null || !dragged.Gef(PPR.class)) { // aaq.Gef(Class): the data is (or holds) that kind
+            return List.of();
+        }
+        Object data = dragged instanceof PPR ? dragged : dragged.sCA(PPR.class); // aaq.sCA(Class): that part of the data
+        if (!(data instanceof PPR tracksData)) {
+            return List.of();
+        }
+        List<sJU> tracks = new ArrayList<>();
+        for (Object track : tracksData.jTs()) {
+            if (track instanceof sJU t) {
+                tracks.add(t);
+            }
+        }
+        return tracks;
+    }
     private static int dragLogs = 0;
     private static String lastDragLog = "";
 
@@ -1284,9 +1334,6 @@ public final class PinnedTracksHooks {
         }
     }
 
-    /** The last pinned target Bitwig's drag session asked, and whether that was a drop of tracks there. */
-    private static volatile WeakReference<Object> lastPinnedQuery = new WeakReference<>(null);
-    private static volatile boolean lastPinnedQueryTracks = false;
 
     @Hook(id = "drag-safe-feedback", target = dKk.class, method = "beI(LdKT;)V",
             at = At.REPLACE_CALL, callOwner = dKm.class, call = "beI(Lila;LOUi;)V", occurrence = 1)
@@ -1326,41 +1373,38 @@ public final class PinnedTracksHooks {
             logDrag("dropped on the pinned area: " + describe(target));
         }
         try {
-            if (isPinnedList(target) && lastPinnedQueryTracks && lastPinnedQuery.get() == target) {
-                lastPinnedQueryTracks = false;
-                pinAfterDrop(panelOf(target));
+            Query q = lastQuery;
+            // feedback (ila) is set exactly when dKk.beI(dKY) has carried the drop out (null: rejected, nothing moved)
+            if (feedback != null && q != null && q.target().get() == target && !q.tracks().isEmpty() && q.area() != null) {
+                lastQuery = null;
+                tagAfterDrop(q.tracks(), q.area() == Role.PINNED);
             }
         } catch (Throwable t) {
-            problem("could not pin the dropped tracks", t);
+            problem("could not pin/unpin the dropped tracks", t);
         }
-    }
-
-    private static aZJ panelOf(Object target) {
-        if (target instanceof PinDropBox box) {
-            return box.panel();
-        }
-        return target instanceof bCf list && list.QDQ() instanceof aZJ panel ? panel : null; // QDQ: the list's panel
     }
 
     /**
-     * Tracks dropped onto the pinned area get pinned, on the next frame (after Bitwig's drop is completely done),
-     * as one undo step "Pin to Top". Dragging track headers drags the selected tracks, so these are the arranger's
-     * selected tracks at that moment (only top-level tracks that aren't pinned yet).
+     * After a drop of tracks (on the next frame, when Bitwig's move is done): dropped onto the pinned area -> pin them,
+     * dropped onto the lower area -> unpin them. One undo step each ("Pin to Top" / "Unpin"), after Bitwig's move step.
+     * Reordering inside the pinned area pins nothing new (already pinned); moves inside the lower area unpin nothing
+     * (not pinned). Only the dragged tracks (PPR) are touched.
      */
-    static void pinAfterDrop(aZJ panel) {
-        if (panel == null) {
-            return;
-        }
-        PinAfterDrop job = new PinAfterDrop(panel);
+    static void tagAfterDrop(List<sJU> tracks, boolean pin) {
+        TagAfterDrop job = new TagAfterDrop(tracks, pin);
         job.clock = dsB.Gef(job); // run aboutToPaint once, on the next frame
     }
 
-    static final class PinAfterDrop implements doe {
-        private final WeakReference<aZJ> panel;
+    static final class TagAfterDrop implements doe {
+        private final List<WeakReference<sJU>> tracks = new ArrayList<>();
+        private final boolean pin;
         volatile dsB clock;
 
-        PinAfterDrop(aZJ panel) {
-            this.panel = new WeakReference<>(panel);
+        TagAfterDrop(List<sJU> tracks, boolean pin) {
+            for (sJU t : tracks) {
+                this.tracks.add(new WeakReference<>(t));
+            }
+            this.pin = pin;
         }
 
         @Override
@@ -1374,25 +1418,24 @@ public final class PinnedTracksHooks {
                 problem("could not stop the frame callback", t);
             }
             try {
-                aZJ p = panel.get();
-                aGq headers = p == null ? null : p.ocs();          // the arranger's track view
-                List<?> selected = headers == null || headers.UIe() == null ? null : headers.UIe().sCA(); // selected tracks
-                if (selected == null) {
-                    return;
-                }
-                List<sJU> tracks = new ArrayList<>();
-                for (Object track : selected) {
-                    if (track instanceof sJU t) {
-                        tracks.add(t);
+                List<sJU> list = new ArrayList<>();
+                for (WeakReference<sJU> r : tracks) {
+                    sJU t = r.get();
+                    if (t != null) {
+                        list.add(t);
                     }
                 }
-                int n = PinnedTracksActions.pinTracks(tracks);
-                logOnce("drop-pin", "tracks dropped onto the pinned area: " + tracks.size() + " selected, " + n + " pinned (first time)");
+                int n = pin ? PinnedTracksActions.pinTracks(list) : PinnedTracksActions.unpinTracks(list);
+                if (n > 0) {
+                    logDrag((pin ? "pinned " : "unpinned ") + n + " of " + list.size() + " dropped track(s) (dropped on the "
+                            + (pin ? "pinned" : "lower") + " area)");
+                }
             } catch (Throwable t) {
-                problem("could not pin the dropped tracks", t);
+                problem("could not pin/unpin the dropped tracks", t);
             }
         }
     }
+
 
     // ---- 3c. the orange insertion line while dragging tracks ------------------------------------
     // The panel computes the line in aZJ.MgQ(TrackInsertionPoint): list = aZJ.MgQ(group) (for the top level the
@@ -1501,6 +1544,17 @@ public final class PinnedTracksHooks {
         return rect;
     }
 
+    /** Whether a track's row is shown in that area: top-level tracks by their pin, others (inside groups) everywhere. */
+    static boolean shownIn(zCn track, Role area) {
+        if (!(track instanceof sJU t)) {
+            return true;
+        }
+        if (t.QJW() == null || t.QJW() != t.TUb()) { // QJW: parent group, TUb: top level
+            return true;
+        }
+        return PinRule.isPinned(t.wze()) == (area == Role.PINNED);
+    }
+
     @Hook(id = "insert-line-after-pinned", target = aZJ.class,
             method = "MgQ(Lcom/bitwig/flt/document/core/iface/clipboard/track/TrackInsertionPoint;)Lcom/bitwig/base/geom/uXa;",
             at = At.REPLACE_CALL, callOwner = aZJ.class,
@@ -1508,11 +1562,17 @@ public final class PinnedTracksHooks {
     public static boolean insertLineBefore(aZJ panel, TrackInsertionPoint where) {
         boolean before = panel.beI(where); // what Bitwig does: draw the line at the top of the track after it
         try {
-            if (before && lastQueryPinned) {
-                zCn next = panel.Gef(where); // the track after the insertion point
-                zCn previous = panel.sCA(where); // the track before it
-                if (previous != null && next instanceof sJU n && !PinRule.isPinned(n.wze())) {
-                    return false; // -> the bottom of the track before it (shown in the pinned area)
+            Role area = lastQueryArea;
+            if (area != null) {
+                zCn next = panel.Gef(where); // the track after the insertion point (line at its top)
+                zCn previous = panel.sCA(where); // the track before it (line at its bottom)
+                // The line must sit on a row shown in the area the mouse is over: next/previous may be shown only in the
+                // other area (a pinned track between two lower tracks, or the first lower track after the pinned ones).
+                if (before && !shownIn(next, area) && previous != null && shownIn(previous, area)) {
+                    return false; // -> the bottom of the track before it
+                }
+                if (!before && previous != null && !shownIn(previous, area) && next != null && shownIn(next, area)) {
+                    return true; // -> the top of the track after it
                 }
             }
         } catch (Throwable t) {

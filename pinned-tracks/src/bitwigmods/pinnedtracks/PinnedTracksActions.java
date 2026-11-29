@@ -95,6 +95,16 @@ public final class PinnedTracksActions implements ActionProvider {
         return targets.size();
     }
 
+    /**
+     * Unpins those of these tracks that carry the tag (at any level, also a hand-written #pin), as one undo step
+     * "Unpin" (used after a drop onto the lower area). Returns how many were unpinned.
+     */
+    static int unpinTracks(List<sJU> tracks) {
+        List<sJU> targets = toUnpin(tracks);
+        apply(targets, false);
+        return targets.size();
+    }
+
     private static void apply(List<sJU> tracks, boolean pin) {
         if (tracks.isEmpty()) {
             return;
