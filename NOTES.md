@@ -500,7 +500,7 @@
 - Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
   two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
 
-## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.4 built; 0.2.0-dev.3 tested by the user (one bar, no reordering, no insertion line)
+## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.5 built; 0.2.0-dev.4 tested by the user ("passt soweit": bars OK, line missing in the pinned area)
 
 Wish: chosen tracks stay fixed at the top of the arranger (own area under the ruler, divider), the rest scrolls below.
 The official Controller API can't change the UI layout at all -> only possible as a BML UI patch.
@@ -825,3 +825,18 @@ The official Controller API can't change the UI layout at all -> only possible a
   "drag over the pinned area: <target> -> insert at index N (<section>)" and "dropped on the pinned area: <target>".
 - Build: 35 hooks, round trip OK, 200 names OK on macOS 6.1.7; no collision (566 hooks). Probe 7d (layer copy with stand-ins) OK.
 - Only the user can check: both bars, the line in the pinned area, reordering (with the new log lines).
+
+### 0.2.0-dev.5 (user test of dev.4: OK overall; pinned bar always shown; no orange line in the pinned area)
+- Pinned bar: dev.4's `Bqk(false)` forced it on. Back to `Bqk(true)` (as Bitwig's bar). PROVEN in bytecode: `dVg.iK_` sets the content height to
+  clamp(visible, content min, content max) and writes `dUD.beI(visible, content)`; the bar's `dUI.IKw` shows it iff visible < content. With the room
+  spacer the content's max is unlimited (taller area: content = visible, e.g. the logged 47/47, 78/78 -> no bar) and its min is the rows' fixed
+  height (smaller area: content > visible -> bar). It follows size/pin changes through the same model updates.
+- Insertion line, cause PROVEN in bytecode: `aZD.beI(ijY, OUi)` paints rect = `beI(OUi)` (= `aZJ.MgQ(TIP)`) clipped to `XzC()`, and `aZJ.XzC()` is the
+  header column's SCROLLING view (`aGq.rcd()`: its panel position, width to the panel's right, its height) -> the whole pinned area was clipped away
+  (dev.4 only fixed the line's position). The panel gets the insertion point from the project-wide value `bMt.tWW()` (listener in `aZD.iA_`), so
+  drops on the PinDropBox reach it too. Fix: hook `insert-line-clip` (REPLACE_CALL `XzC()` in `aZD.beI(ijY,OUi)`) extends the clip up to the
+  timeline column's pinned dVg top (`epr.beI(dwF, IqI, dwF)` = point in the panel; `uXa(x,y,w,h)`: MgQ x, BBg y, unz w, Anf h; `IqI`: MgQ x,
+  Anf y) while the pinned area is shown. Hook `insert-line-rect` logs the drawn rect. Drag log lines now only on change, up to 60 per session.
+- Probe 8b: aZJ.XzC uses aGq.rcd; aZD.beI(ijY,OUi) calls XzC/beI(OUi) once each; dVg.iK_ writes dUD.beI(JJ).
+- Build: 37 hooks, round trip OK, 211 names OK on macOS 6.1.7; no collision (566 hooks).
+- Untested in Bitwig: the line in the pinned area (rows and empty space), the bar appearing/disappearing.

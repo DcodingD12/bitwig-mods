@@ -59,6 +59,8 @@ import bitwig.obf.HLP;  // a size hint (min / preferred / max)
 import bitwig.obf.NVD;  // a change listener
 import bitwig.obf.wQ1;  // a widget's natural sizes, given to a size hint
 import com.bitwig.base.geom.mLC; // an axis (Gef = vertical)
+import com.bitwig.base.geom.uXa; // a rectangle: uXa(x, y, w, h); MgQ() x, BBg() y, unz() w, Anf() h
+import com.bitwig.base.geom.IqI; // a point: MgQ() x, Anf() y
 import com.bitwig.flt.document.core.iface.clipboard.track.WNY; // the kind of drag data tracks are
 import bml.api.Arg;
 import bml.api.At;
@@ -394,7 +396,10 @@ public final class PinnedTracksHooks {
             Area area = panel == null ? null : AREAS.get(panel);
             if (area != null && parts != null && parts.length == 2 && parts[0] != null && parts[1] != null) {
                 dUo pinnedBar = scrollBar(area.model);
-                pinnedBar.Bqk(false); // always shown (Bqk(true) = hide when nothing to scroll, dUI.IKw); Bitwig's bar keeps its own setting
+                // Bqk(true) as Bitwig's own bar (scrollBar): shown only while the pinned rows don't fit (dUI.IKw: visible size
+                // dUD.Gak() < content dUD.LRq()). dVg.iK_ sets content = clamp(visible, content min, content max): with the room
+                // below the rows the max is unlimited, so a taller area has content = visible (no bar), and the min is the
+                // rows' fixed height, so a smaller area has content > visible (bar). dev.4 had Bqk(false) = always shown.
                 BarLayer layer = BarLayer.create(area, parts[0], pinnedBar, parts[1]);
                 area.barLayer = new WeakReference<>(layer);
                 area.scheduleBars();
@@ -1243,11 +1248,13 @@ public final class PinnedTracksHooks {
     /** True while the drag session's latest question went to the pinned area (for the insertion line). */
     private static volatile boolean lastQueryPinned = false;
     private static int dragLogs = 0;
+    private static String lastDragLog = "";
 
-    /** Up to 10 lines per session about drags over the pinned area (for the user's test). */
+    /** Lines about drags over the pinned area, only when they change, up to 60 per session (for the user's test). */
     static void logDrag(String line) {
         try {
-            if (dragLogs < 10) {
+            if (!line.equals(lastDragLog) && dragLogs < 60) {
+                lastDragLog = line;
                 dragLogs++;
                 MOD.log(line);
             }
@@ -1448,6 +1455,50 @@ public final class PinnedTracksHooks {
             }
         }
         return true;
+    }
+
+    // aZD.beI(ijY, OUi) paints the line: rect = beI(OUi) (= aZJ.MgQ(TIP)), clip = XzC(), then draws. aZJ.XzC() is the
+    // header column's SCROLLING view (aGq.rcd()) in panel coordinates: everything above it, i.e. the whole pinned area,
+    // was cut off (proven in bytecode; dev.4 fixed the line's position but not this). The clip is extended upwards to the
+    // top of the pinned scroll view while the pinned area is shown.
+    @Hook(id = "insert-line-clip", target = aZD.class, method = "beI(Lcom/bitwig/graphics/ijY;LOUi;)V",
+            at = At.REPLACE_CALL, callOwner = aZD.class, call = "XzC()Lcom/bitwig/base/geom/uXa;", occurrence = 1)
+    public static uXa insertLineClip(aZD panel) {
+        uXa clip = panel.XzC(); // what Bitwig does
+        try {
+            if (clip != null && panel instanceof aZJ p) {
+                Area a = AREAS.get(p);
+                dYU resizer = a == null ? null : a.pinnedResizer.get();
+                dwF pinned = a == null ? null : a.pinnedScroll.get();
+                if (resizer != null && pinned != null && resizer.KrW()) { // pinned area shown
+                    IqI top = epr.beI(pinned, new IqI(), p); // the pinned scroll view's top-left in panel coordinates
+                    long y = top.Anf();
+                    if (y >= 0 && y < clip.BBg()) {
+                        uXa wider = new uXa(clip.MgQ(), y, clip.unz(), clip.BBg() + clip.Anf() - y);
+                        logDrag("insertion line clip extended to the pinned area: y " + clip.BBg() + " -> " + y);
+                        return wider;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            problem("could not extend the insertion line's clip to the pinned area", t);
+        }
+        return clip;
+    }
+
+    @Hook(id = "insert-line-rect", target = aZD.class, method = "beI(Lcom/bitwig/graphics/ijY;LOUi;)V",
+            at = At.REPLACE_CALL, callOwner = aZD.class, call = "beI(LOUi;)Lcom/bitwig/base/geom/uXa;", occurrence = 1)
+    public static uXa insertLineRect(aZD panel, OUi where) {
+        uXa rect = panel.beI(where); // what Bitwig does (aZJ.MgQ(TIP))
+        try {
+            if (rect != null && lastQueryPinned) {
+                logDrag("insertion line drawn at x=" + rect.MgQ() + " y=" + rect.BBg() + " w=" + rect.unz() + " h=" + rect.Anf()
+                        + " for " + describe(where));
+            }
+        } catch (Throwable ignored) {
+            // logging only
+        }
+        return rect;
     }
 
     @Hook(id = "insert-line-after-pinned", target = aZJ.class,

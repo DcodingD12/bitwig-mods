@@ -54,6 +54,9 @@ import java.util.zip.ZipFile;
  *    layout and then sets both bars' rectangles itself, like dUr.iK_), inside aZJ's overlay next to the columns:
  *    the bars end up exactly along the pinned and the lower scroll view; without a pinned area Bitwig's bar gets the
  *    full height. Stand-ins for dUo; the layer is a copy of the hook's logic.
+ * 8b. (0.2.0-dev.5) The insertion line's clip (aZJ.XzC) is the header column's scrolling view (aGq.rcd), so the pinned
+ *    area above it was cut off; aZD.beI(ijY, OUi) calls XzC() and beI(OUi) once each (as hooked); dVg.iK_ writes the
+ *    model's visible/content sizes (dUD.beI(JJ)) that the scroll bar's auto-hide reads.
  * 8. (0.2.0) Bytecode facts the hook relies on: only aGq overrides Xit() (true), qaW() appears once in each drop
  *    method, dKm has exactly one abstract method.
  *
@@ -624,7 +627,7 @@ public final class PinProbe {
                     ClassModel m = ClassFile.of().parse(z.getInputStream(e).readAllBytes());
                     superOf.put(m.thisClass().asInternalName(), m.superclass().map(c -> c.asInternalName()).orElse(""));
                     String n = m.thisClass().asInternalName();
-                    if (n.equals("bCf") || n.startsWith("aG") || n.equals("dKm")) {
+                    if (n.equals("bCf") || n.startsWith("aG") || n.equals("dKm") || n.equals("aZJ") || n.equals("aZD") || n.equals("dVg")) {
                         models.put(n, m);
                     }
                 } catch (Exception ignored) {
@@ -756,6 +759,28 @@ public final class PinProbe {
             }
         }
         same("dKm abstract methods", abstracts, 1);
+
+        // 8b
+        check("aZJ.XzC() (insertion line clip) is taken from aGq.rcd() (the scrolling view)",
+                calls(models.get("aZJ"), "XzC", "()Lcom/bitwig/base/geom/uXa;", "aGq", "rcd") == 1);
+        same("aZD.beI(ijY, OUi) calls XzC() once", calls(models.get("aZD"), "beI", "(Lcom/bitwig/graphics/ijY;LOUi;)V", "aZD", "XzC"), 1);
+        same("aZD.beI(ijY, OUi) calls beI(OUi) once", calls(models.get("aZD"), "beI", "(Lcom/bitwig/graphics/ijY;LOUi;)V", "aZD", "beI"), 1);
+        check("dVg.iK_ writes visible/content into its model (dUD.beI(JJ))", calls(models.get("dVg"), "iK_", "()V", "dUD", "beI") >= 1);
+    }
+
+    /** How often the method m (name + descriptor) of the class calls owner.name (any descriptor). */
+    private static int calls(ClassModel model, String m, String desc, String owner, String name) {
+        int n = 0;
+        for (MethodModel mm : model.methods()) {
+            if (mm.methodName().stringValue().equals(m) && mm.methodType().stringValue().equals(desc) && mm.code().isPresent()) {
+                for (CodeElement ce : mm.code().get()) {
+                    if (ce instanceof InvokeInstruction ii && ii.owner().asInternalName().equals(owner) && ii.name().stringValue().equals(name)) {
+                        n++;
+                    }
+                }
+            }
+        }
+        return n;
     }
 
     private static boolean extendsClass(Map<String, String> superOf, String c, String base) {
