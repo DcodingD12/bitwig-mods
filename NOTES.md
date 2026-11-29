@@ -921,7 +921,7 @@ The official Controller API can't change the UI layout at all -> only possible a
   6.0 + 6.0.11; OK everywhere else. UNRESOLVED fields/classes checked by hand: present in all packs.
 
 
-## Mod: master-strip (master track's mixer channel always at the right edge) – 0.6.1-dev.1 built (NOT tested in Bitwig); 0.6.0 user test (6.1.7 macOS): good
+## Mod: master-strip (master track's mixer channel always at the right edge) – 0.6.1-dev.1 (user test 6.1.7 macOS: all good), released
 - Wish (2026-11-29): like REAPER's master track: the master channel permanently at the far right, over the full height.
 - Findings (6.1.7): a mixer panel `bai` = [row[track columns `zzi` (`bEy`), master column `Gak` (`bEk`: effects + master)],
   scroll bar row]. `aCZ.H_()` builds a window: toolbar, `alC.sCA(aCZ)` (profile's main content), bottom bar.

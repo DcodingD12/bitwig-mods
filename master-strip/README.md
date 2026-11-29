@@ -6,8 +6,7 @@ the bottom bar, in every view (like REAPER's master track). A button in the bott
 Needs **Framework: Actions and Menus** (`action-menu-composition-framework`) to be enabled too (it serves the
 button's icon).
 
-**Prototype (0.6.1-dev.1).** 0.6.0 tested on Bitwig 6.1.7 (macOS): good. 0.6.1 changes how the fader height is
-set free (needed for other Bitwig versions) and is not yet tested. Not tested on Windows or Linux.
+**Prototype (0.6.1-dev.1), tested on Bitwig 6.1.7 (macOS).** Not tested on Windows or Linux.
 
 ## The button
 
@@ -39,7 +38,7 @@ translate it to other versions. Checked offline (names only):
 |---|---|---|---|
 | 6.0, 6.0.11, 6.1, 6.1.1, 6.1.2, 6.1.3 | name check passed | name check passed | name check passed |
 | 6.1.4 | reference build | name check passed | name check passed |
-| 6.1.7 | tested in Bitwig (0.6.0) | name check passed | name check passed |
+| 6.1.7 | tested in Bitwig | name check passed | name check passed |
 
 The name check only shows that every Bitwig name the mod uses exists in that version.
 Checked for 0.6.1-dev.1 with the map packs of BML 0.36.0-dev.17.
