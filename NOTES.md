@@ -9,9 +9,11 @@
 - Tests: `python3 -m unittest discover -s tools` (manifest script, translate_hooks), `sh tools/test-java.sh track-height-lock` (lock rule),
   `sh tools/test-java.sh track-spacer` (spacer tags + plan + copy rule), `sh tools/test-java.sh timeline-wheel-zoom`,
   `sh tools/test-java.sh zoom-toggle` (follow-the-selection state), `sh tools/test-java.sh pinned-tracks` (pin tag, divider colour),
-  `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh browser-preview-volume` (CC rule),
+  `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh mixer-hide` (hide tag + eye click), `sh tools/test-java.sh browser-preview-volume` (CC rule),
   `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes),
   `sh tools/probe-pinned.sh` (pinned-tracks: visibility rules, area layout, divider colour with Bitwig's real classes).
+- All `@Hook` methods of a mod must be in ONE class (the manifest's single helper class); `finish_manifest.py` refuses
+  more. The offline check (PREPARE_OK) does NOT notice a hook call that points to a missing method.
 - `build-mod.sh` only accepts mod folder names of `a-z 0-9 -` that contain a `mod.json` (checked before its `rm -rf`).
   `invert_remap.py` reads `$BML`, `make_uses.py` reads `$JDK` (defaults as before).
   Known: `build-mod.sh` still fails if the repo path contains a space (javac `@sources.txt`); `test-java.sh` handles it.
@@ -865,3 +867,48 @@ The official Controller API can't change the UI layout at all -> only possible a
   pinned track drawing the line in the pinned area (dev.5 would have done that).
 - Log: "pinned/unpinned N of M dropped track(s) (dropped on the ... area)", drag lines now include "tracks dragged: N".
 - Build: 37 hooks, round trip OK, 211 names OK on macOS 6.1.7. Untested in Bitwig: unpin by dropping, multi-track drags, group drags, the line.
+
+## Mod: mixer-hide (eye button: hide tracks in the mixer only) – 0.3.1-dev.1 (user test 6.1.7 macOS: all good), released; 0.3.0-dev.1 BROKEN, not released; 0.2.0-dev.1 user test (6.1.7 macOS): good, but no undo wanted
+- Wish (2026-11-29): eye icon in the mixer's left icon column; hides/shows the selected tracks in the mixer, not the arranger.
+- Findings (6.1.7): the mixer panel is `bai`; its icon column is built by `bai.rCI()` (column = `dXL.unz(3)`, rows
+  `dXL.beI(3, dwF[])`, buttons `dBC` like `bai.beI(String, lIU, lIU)`; click = `dAI.sCA(Runnable)`). Every mixer section is
+  its own track list (`bCf` subclass, panel `QDQ()` = `bai`; main `bAV`, ~20 in all); rows are added by `bCh.beI(dwF, zCn, int)`
+  and (effect tracks) `bCg.beI(dwF, YCD, int)`; visibility = `m32(activated, showDeactivated)` on `Afd()`, plus direct `t_` in
+  `bCf.fBD()`. Bitwig ships `Resources/icons/eye.svg`. Selection: `bai.vlg()`.
+- Implementation (5 hooks): ENTRY on both insert methods rebinds `is_visible` (3-argument `doI.beI`, replace) to
+  AND(Bitwig's rule, NOT `#mixhide`); BEFORE_RETURN `bCf.fBD()`; ENTRY + REPLACE_CALL in `bai.rCI()`.
+  Deliberately none of the calls Pinned Tracks replaces (two REPLACE_CALLs on one call can't be combined).
+- Checks: Java test OK, build + round trip OK, names OK macOS 6.0-6.1.7. Offline check on a COPY of BML's loader/maps/modkit
+  (BML 0.36.0-dev.13), together with the framework and all mods of this repo: PREPARE_OK. UNRESOLVED fields/constructors as
+  usual (tool limit), not checked by hand against the other map packs.
+- User test (2026-11-29): reported as working (no details per point).
+- Open: Windows/Linux name check and test.
+
+### 0.2.0-dev.1 (wish: eye orange AND crossed out while tracks are hidden)
+- Lit state: `dCa.y3f(boolean)` ("is_selected", what `mm2()` reads). A click toggles it by itself before the Runnable
+  runs (`dBY.LXi`), so the button is set again right after the click. Updates are posted with `drf.EO().asyncExec`,
+  triggered by each row's hidden value, row inserts, `bCf.fBD()` and the click; "any hidden" walks all project tracks.
+- Icon: own artwork `package/icons/eye_off.svg` (15 x 15, plain filled paths), switched with `dAS.byf(name)`. No hook of our
+  own: actions with `.icon("eye_off")` make Actions and Menus 0.8.0 serve the file as `bml-mod-icons/mixer-hide/eye_off.svg`
+  (internal naming of the framework: check after framework updates). The two menu rows show the icon too.
+- Checks: Java test, build + round trip, names macOS 6.0-6.1.7 OK. Offline check on a BML copy with all repo mods, Actions
+  and Menus, Preferences and Panel Management: PREPARE_OK.
+- Open (only in Bitwig): icon loads at all and has the right size/colour; orange state after project load, undo, delete.
+
+### 0.3.0-dev.1 (wish: no Cmd+Z for this mod, only mouse: eye and right-click menu)
+- 4 undo hooks (9 in all; 0.3.0 had them in a second class `MixerHideUndo`, 0.3.1 in `MixerHideHooks`). Silent write: REPLACE_CALL on static `m1k.sCA(ytz)` inside `dgR.beI(ytz)` -> true for
+  the tracks in `runWithoutUndo` (this thread); then `CmH.nhI(true)`. Undo/redo of other steps: ENTRY on `dgR.LYs()`/`mEL()`
+  remembers the history; REPLACE_CALL `gNZ` inside `rMD.PJ3(String)` keeps the track's current tag while its field `PJ3`
+  is true (`HideRule.keepTag`). Chosen so no call of Track Spacer (`dgT` `dgR.beI`, `diF` calls, `kd` -> `gEH.PJ3`) or
+  Track Height Lock (`dgs.dvk`) is replaced.
+- Checks: Java test, build + round trip OK. Names OK 6.1.2-6.1.7, MISSING on 6.0, 6.1, 6.1.1 (like Track Spacer).
+  Offline check with all mods + 3 frameworks on a BML copy: PREPARE_OK.
+- Open (only in Bitwig): no undo entry appears; Cmd+Z/redo of comment edits and Pin keep the state; "modified" mark.
+
+### 0.3.1-dev.1 (fix: with 0.3.0 nothing could be hidden)
+- Cause (user's BitwigStudio.log): `NoSuchMethodError MixerHideHooks.writeComment` - hooks in a second class were mapped to
+  the first. Every comment write (also by hand or by other mods) and undo/redo hooks hit the missing methods.
+- Fix: one hook class; guard + test in `finish_manifest.py`. Checked: all 9 calls from the patched classes into the mod
+  resolve (javap on BML's prepared replacements; the same script reports 4 missing for 0.3.0), needed members are public
+  there, tool tests + Java test, PREPARE_OK with all mods. NOT run in Bitwig.
+- User test of 0.3.1-dev.1 (2026-11-29): all working. Windows/Linux name check not run.

@@ -1,0 +1,38 @@
+{
+  "manifest_version": 2,
+  "mod": {
+    "id": "mixer-hide",
+    "name": "Mixer: Hide Tracks",
+    "area": "Mixer",
+    "version": "0.3.1-dev.1",
+    "author": "Silent Orbit",
+    "description": "Eye button in the mixer hides the selected tracks there (not in the arranger).",
+    "documentation": "readme"
+  },
+  "built_against": {
+    "bitwig_version": "6.1.4",
+    "platform": "macos",
+    "architecture": "universal"
+  },
+  "resources": {
+    "readme": {
+      "kind": "file",
+      "path": "README.md",
+      "media_type": "text/markdown"
+    },
+    "eye_off": {
+      "kind": "file",
+      "path": "icons/eye_off.svg",
+      "media_type": "image/svg+xml"
+    }
+  },
+  "requires": [],
+  "registrations": [
+    {
+      "id": "actions",
+      "consumer": "action-menu-composition-framework",
+      "descriptor": "actions.properties",
+      "jar": "helper.jar"
+    }
+  ]
+}
