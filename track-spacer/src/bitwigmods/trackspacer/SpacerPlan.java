@@ -90,6 +90,19 @@ public final class SpacerPlan {
         return result;
     }
 
+    /**
+     * The second track list of a group in the arranger, top to bottom: its effect tracks and, only at the
+     * project's top level, the project's master track right below them (as in Bitwig's arranger). A group's
+     * own master track has no arranger row of its own (its group header row stands for it), so it is left out.
+     */
+    public static <T> List<T> mixLane(List<? extends T> effects, T master, boolean topLevel) {
+        List<T> result = new ArrayList<>(effects);
+        if (topLevel && master != null) {
+            result.add(master);
+        }
+        return result;
+    }
+
     private static int checkLengths(boolean[] selected, boolean[] gapBefore, boolean[] gapAfter) {
         int n = selected.length;
         if (gapBefore.length != n || gapAfter.length != n) {

@@ -1,6 +1,7 @@
 package bitwigmods.trackspacer;
 
 import bitwig.obf.NVD;  // Bitwig's listener: eventOccurred(Object)
+import bitwig.obf.PiT;  // a track that isn't a group (also effect tracks and master tracks)
 import bitwig.obf.YCD;  // a (non-group) track, as the UI sees it
 import bitwig.obf.aZJ;  // the arranger panel a row belongs to
 import bitwig.obf.dgR;  // a project's undo history
@@ -47,6 +48,9 @@ import java.util.WeakHashMap;
  * has "#spacer-before" / "#spacer-after". Because every row of the track gets the same spacers,
  * header, timeline and launcher stay lined up. (Rows stack by their widget sizes; the only reader
  * of the track height for layout is bvc itself.)
+ * Effect tracks and the project's master track use the same row classes (header bub/bui via buT,
+ * timeline IQP via nSh, launcher bcS/bgE -> bvc) and sit in the same scrolling list as the tracks,
+ * so they get the same spacers (TrackLists decides which tracks may have them).
  *
  * A listener on the track's comment resizes the spacers whenever the comment changes
  * (menu, typing in the inspector, undo/redo).
@@ -249,6 +253,18 @@ public final class TrackSpacerHooks {
     @Hook(id = "copies-without-spacers", target = GJy.class,
             method = "beI(Lcom/bitwig/flt/document/core/master/sJU;I)V", at = At.ENTRY)
     public static void beforeInsertTrack(@This GJy group, @Arg(0) sJU inserted) {
+        checkInserted(group, inserted);
+    }
+
+    // GJy.beI(PiT, int): the same for a group's effect track list. Duplicating / copy & paste of effect
+    // tracks (clipboard op rRo -> GJy.sCA(List, int, boolean, Eoh) clones them), new effect tracks and
+    // moving them go through here. Undo/redo and loading use GJy.Gef(PiT, int) (attribute level) instead.
+    @Hook(id = "effect-copies-without-spacers", target = GJy.class, method = "beI(LPiT;I)V", at = At.ENTRY)
+    public static void beforeInsertEffectTrack(@This GJy group, @Arg(0) PiT inserted) {
+        checkInserted(group, inserted);
+    }
+
+    private static void checkInserted(GJy group, sJU inserted) {
         try {
             if (inserted == null) {
                 return;
@@ -301,13 +317,17 @@ public final class TrackSpacerHooks {
             SEEN_PROJECTS.put(root, Boolean.TRUE);
             List<sJU> all = new ArrayList<>();
             collect(root, all);
+            sJU master = root.smz(); // smz: the project's master track
+            if (master != null) {
+                all.add(master);
+            }
             for (sJU track : all) {
                 SEEN.put(track, Boolean.TRUE);
             }
         }
     }
 
-    /** The track itself and, for a group, every track inside (all levels). */
+    /** The track itself and, for a group, every track and effect track inside (all levels). */
     private static void collect(sJU track, List<sJU> out) {
         out.add(track);
         if (track instanceof GJy group) {
@@ -316,23 +336,20 @@ public final class TrackSpacerHooks {
                     collect(childTrack, out);
                 }
             }
+            out.addAll(TrackLists.tracks(group.iUU())); // iUU: the group's effect tracks
         }
     }
 
     /**
      * The track if its rows may get spacers: a track or group track in a group's (or the top level's)
-     * track list. Not a group's own master track, effect tracks or the project's master track
-     * (they are not in that list).
+     * track list, an effect track or the project's master track. Not a group's own master track
+     * (it has no arranger row of its own). See TrackLists.
      */
     private static sJU trackWithSpacers(Object shown) {
         if (!(shown instanceof sJU track)) {
             return null;
         }
-        GJy group = track.QJW(); // the group holding it
-        if (group == null || group.smz() == track) { // smz: the group's own master track
-            return null;
-        }
-        return group.xDy().contains(track) ? track : null; // xDy: the group's tracks, top to bottom
+        return TrackLists.placeOf(track) != null ? track : null;
     }
 
     @SuppressWarnings("unchecked")

@@ -11,7 +11,7 @@
   `sh tools/test-java.sh track-spacer` (spacer tags + plan + copy rule), `sh tools/test-java.sh timeline-wheel-zoom`,
   `sh tools/test-java.sh zoom-toggle` (follow-the-selection state), `sh tools/test-java.sh pinned-tracks` (pin tag, divider colour),
   `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh mixer-hide` (hide tag + eye click), `sh tools/test-java.sh browser-preview-volume` (CC rule),
-  `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes),
+  `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes, arranger list bytecode check),
   `sh tools/test-java.sh master-strip` (fader height), `sh tools/probe-master.sh` (master-strip fader layout),
   `sh tools/test-java.sh new-track-output` (tags, redirect rule),
   `sh tools/probe-pinned.sh` (pinned-tracks: visibility rules, area layout, divider colour with Bitwig's real classes).
@@ -280,6 +280,34 @@
 - Unverified in Bitwig: that undo really goes through `kd.sCA` (derived from the code), undo history list/jumping in the history,
   behaviour after a restart (history from disk). Editing the tags by hand in the inspector is still undoable, but undo leaves the tags as they are.
 
+### Version 0.2.8-dev.1 (effect tracks and the master track; tested in Bitwig 6.1.7, macOS)
+- Wish: the same three menu rows for effect (send) tracks and the master track, everything else unchanged.
+- Findings (Bitwig 6.1.7, read only): every arranger column is a `bCf` subclass; `bCf.Gef(uVN, aZD)` builds ONE vertical stack
+  (local 9): [optional top section, track box `unz` (rows via `bCh` -> `unz(YCD)`), add-track area `bBY`, effect section `Anf`
+  in a fold container `dZi` (rows via `bCg` -> `BBg(YCD)`), master row `byf` = `MgQ(np2())`, top level only].
+  For HORIZONTAL panels (`aZD.WYl()`; the arranger `aZJ` returns HORIZONTAL) the master row goes straight into that stack.
+  Only VERTICAL panels (clip launcher) put it into a fixed box outside the scroll view (`dVg`). -> In the arranger there is no
+  separate bottom area / own height calculation: a gap in a master or effect row simply makes the list taller.
+- Same row classes as tracks: header list `buZ` (`unz`->`bum`, `BBg`->`bub`, `MgQ`->`bui`, all `buT`), timeline `bvp` (`uLT`/`IQP`,
+  both `nSh`), launcher slots `bDO` (`bcS`), launcher controls `bCs` (`bgE`). So the existing row hooks already see these rows;
+  only `trackWithSpacers` refused them. Checked by `track-spacer/probe/ArrangerListProbe.java` (bytecode, part of `probe-layout.sh`).
+- New `TrackLists.placeOf(track)`: main list (`group.xDy()`, unchanged) or "mix list" = `group.iUU()` (effect tracks) + the project's
+  master (`root.smz()`, a `PiT`) at the top level only (`SpacerPlan.mixLane`, tested). A group's own master track: null (no row).
+  Menu plans run per list, so FX/master gaps never double each other; the last track's "after" and the first FX's "before"
+  are separate gaps (the add-track area sits between them).
+- Copies: effect tracks are inserted through `GJy.beI(PiT,int)` (new effect track `beI(ILEoh)`, paste/duplicate `sCA(List,int,Z,Eoh)`,
+  move `unz(PiT,int)`, `BYh`); undo/loading use `Gef(PiT,int)` via `yUc`. New hook `effect-copies-without-spacers` = ENTRY on
+  `GJy.beI(LPiT;I)V` (same rule as `copies-without-spacers`). `collect` now also adds a group's effect tracks, `seeProject` the master.
+- Collisions: new-track-output replaces the CALL `GJy.beI(PiT,int)` inside `GJy.beI(ILEoh)`, but its replacement still calls
+  `top.beI(track, position)` (checked in its bytecode: `invokevirtual GJy.beI(LPiT;I)V`) -> our ENTRY hook still fires. No other mod
+  hooks `GJy.beI(PiT,int)`. master-strip / pinned-tracks / mixer-hide hook `bCf`/`bCh`/`bCg` (lists), not the rows we wrap.
+  new-track-output's `BEFORE_RETURN` on `GJy.beI(sJU,int)` already sat next to our ENTRY hook there (unchanged).
+- Build: 11 hooks, round trip OK. Name check (cached tables): macOS 6.1.2–6.1.7, Windows/Linux 6.1–6.1.7 OK; 6.0/6.0.11 everywhere
+  and macOS 6.1/6.1.1 missing only `AJH.Z1C(Z)V` (is_modified) – unchanged from 0.2.7.
+- User test passed; not individually confirmed: the menu really opens on effect/master headers with a `bju` selection (`Menu.selection("track")`),
+  the look of the gap in the effect section's fold animation, group effect tracks (if Bitwig shows them in the arranger), the gap
+  around the master row at the end of the list.
+
 ### Build / checks (0.2.0-dev.1)
 - `sh tools/build-mod.sh track-spacer`: modkit finish hooks=1 (target checked against the real 6.1.7 jar), remap 0 warnings,
   code + hook round trip OK, name check: available on macOS 6.0, 6.1, 6.1.1, 6.1.2, 6.1.3, 6.1.4, 6.1.7.
@@ -294,11 +322,13 @@
 - [x] 0.2.3-dev.1: track header gap without colour stripe (spacers around the whole header), paint test with the real classes green.
 - [x] 0.2.4-dev.1: group tracks (above the header / after the end of the group), menu Before above After; probes + tests green.
 - [x] 0.2.5-dev.1: spacers without undo entry, undo/redo leaves spacers unchanged; built (10 hooks), tests green.
+- [x] 0.2.8-dev.1: effect tracks + project master track; built (11 hooks), tests + probes green, tested by the user in Bitwig 6.1.7 (macOS), released.
 - [ ] Offline check (needs asking).
 - [ ] Test in Bitwig (Patchbay > Mods > Add Mod… > `out/track-spacer`, enable Framework "Actions and Menus" too).
 
 ### Open risks (untested in Bitwig)
-- Whether all arranger lists really go only through `bvc`/`buH` (e.g. effect/master area) – check header/timeline alignment in particular.
+- Whether all arranger lists really go only through `bvc`/`buH` – check header/timeline alignment in particular
+  (effect/master: same list and row classes, see 0.2.8).
 - Click/drop into the gap: belongs to the track's row (behaviour unchecked).
 - Extra box level in every track row (even without a gap): possible side effects on background/hover/drag.
 - Comment listener thread: assumed to be the UI thread (like all document changes from menus).

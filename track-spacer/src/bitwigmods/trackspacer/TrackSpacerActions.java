@@ -74,27 +74,25 @@ public final class TrackSpacerActions implements ActionProvider {
     }
 
     /**
-     * The track lists holding the selected tracks and group tracks (a group's gap goes above its header
-     * or below the end of the group). Effect tracks and master tracks are not in these lists.
+     * The track lists holding the selected tracks, group tracks, effect tracks and the master track
+     * (a group's gap goes above its header or below the end of the group). Per group there are two
+     * lists: its tracks, and its effect tracks followed by the project's master track (see TrackLists).
      */
     private static List<Lane> lanes(List<sJU> selectedTracks) {
         Set<sJU> selected = Collections.newSetFromMap(new IdentityHashMap<>());
         selected.addAll(selectedTracks);
-        Map<GJy, Lane> lanes = new LinkedHashMap<>();
+        Map<GJy, Lane> lanes = new LinkedHashMap<>();    // track lists
+        Map<GJy, Lane> mixLanes = new LinkedHashMap<>(); // effect tracks + master
         for (sJU track : selectedTracks) {
-            GJy group = track.QJW(); // the group (or the project's top level) holding the track
-            if (group == null || lanes.containsKey(group)) {
+            TrackLists.Place place = TrackLists.placeOf(track);
+            if (place == null) {
+                continue; // e.g. a group's own master track: no arranger row of its own
+            }
+            Map<GJy, Lane> target = place.mix() ? mixLanes : lanes;
+            if (target.containsKey(place.group())) {
                 continue;
             }
-            List<sJU> order = new ArrayList<>();
-            for (Object item : group.xDy()) { // the group's tracks, top to bottom
-                if (item instanceof sJU t) {
-                    order.add(t);
-                }
-            }
-            if (!order.contains(track)) {
-                continue; // an effect track or the master track: not in this list
-            }
+            List<sJU> order = place.order();
             int n = order.size();
             boolean[] isSelected = new boolean[n];
             boolean[] before = new boolean[n];
@@ -105,9 +103,11 @@ public final class TrackSpacerActions implements ActionProvider {
                 before[i] = SpacerRule.gapBefore(t.wze()) > 0; // wze: comment
                 after[i] = SpacerRule.gapAfter(t.wze()) > 0;
             }
-            lanes.put(group, new Lane(order, isSelected, before, after));
+            target.put(place.group(), new Lane(order, isSelected, before, after));
         }
-        return new ArrayList<>(lanes.values());
+        List<Lane> all = new ArrayList<>(lanes.values());
+        all.addAll(mixLanes.values());
+        return all;
     }
 
     /** New comments for the tracks to tag (empty: nothing to do). */

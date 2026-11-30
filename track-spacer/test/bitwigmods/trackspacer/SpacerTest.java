@@ -117,6 +117,17 @@ public final class SpacerTest {
         // Flow: duplicate of that track -> copy loses the tag, rest stays
         same("flow: duplicate keeps the rest", CopyRule.removeTags(true, false, afterMenu) ? SpacerRule.withoutAll(afterMenu) : afterMenu, "Bass");
 
+        // SpacerPlan.mixLane: effect tracks, then the project's master (top level only)
+        same("mix lane at top level", SpacerPlan.mixLane(List.of("FX1", "FX2"), "Master", true), List.of("FX1", "FX2", "Master"));
+        same("mix lane in a group: no group master", SpacerPlan.mixLane(List.of("FX1"), "GroupMaster", false), List.of("FX1"));
+        same("mix lane without effect tracks", SpacerPlan.mixLane(List.<String>of(), "Master", true), List.of("Master"));
+        same("mix lane without master", SpacerPlan.mixLane(List.of("FX1"), null, true), List.of("FX1"));
+        // Plans in that lane work like in the track list: FX1, FX2, Master
+        same("master after", tag(on(3, 2), new boolean[3], new boolean[3], SpacerPlan.Side.AFTER), List.of(2));
+        same("master before, gap already after FX2", tag(on(3, 2), new boolean[3], on(3, 1), SpacerPlan.Side.BEFORE), List.of());
+        same("remove on master clears FX2's after", clear(on(3, 2), new boolean[3], on(3, 1)),
+                List.of(new SpacerPlan.Clear(1, false, true)));
+
         boolean threw = false;
         try {
             SpacerPlan.toTag(new boolean[2], new boolean[3], new boolean[2], SpacerPlan.Side.BEFORE);

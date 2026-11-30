@@ -17,6 +17,12 @@ Right-click a track (its header in the arranger):
 Group tracks work too: "before" puts the gap above the group's header, "after" below the end of the
 group (below its tracks when the group is open, right below the header when it is closed).
 
+Effect tracks and the project's master track work the same way (right-click their header in the arranger).
+They count as a list of their own: the effect tracks from top to bottom, then the master track. So a gap
+between the last effect track and the master track is found from either side, but the gap below the last
+normal track and the gap above the first effect track are two different gaps.
+A group's own master track has no row of its own in the arranger (its group header stands for it), so it gets no gap.
+
 With several selected tracks, each block of tracks that sit next to each other gets one gap
 (above its first or below its last track). If there already is a gap at that spot, no second one is added.
 Spacers are **not part of Undo**: inserting or removing one adds no entry to Edit > Undo, and Cmd+Z / Redo of
@@ -26,7 +32,7 @@ tag in the comment yourself). The project is marked as changed, so save it (Cmd+
 The gap shows in the track headers, the timeline and the clip launcher column of the arranger, so they stay lined up.
 It is painted in the arranger's background colour (no track colour, no selection colour).
 
-A copy of a track (Duplicate, Copy & Paste) does not get the gap: its spacer tags are removed, the rest of
+A copy of a track or effect track (Duplicate, Copy & Paste) does not get the gap: its spacer tags are removed, the rest of
 its comment stays. Moving or grouping a track keeps its gap.
 
 ## Where the gap is stored
@@ -62,6 +68,5 @@ It is a pre-release that works in daily use on Bitwig 6.1.7 (macOS), but expect 
 
 ## Known limits (prototype)
 
-- Effect tracks and the master track get no gaps.
 - The tags are part of the comment, so they show wherever Bitwig shows the comment.
 - The menu entries are menu-only (no shortcut, not in the Commander).

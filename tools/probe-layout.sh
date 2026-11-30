@@ -1,6 +1,7 @@
 #!/bin/sh
 # Flow tests of track-spacer's row box with Bitwig's real widget classes (read only, no UI, nothing is changed):
-# LayoutProbe (gap heights, live) and PaintProbe (which rectangles get painted in which colour).
+# LayoutProbe (gap heights, live), PaintProbe (which rectangles get painted in which colour) and
+# ArrangerListProbe (effect tracks and the master track sit in the same list and use the same row classes).
 #
 #   sh tools/probe-layout.sh
 set -eu
@@ -18,3 +19,6 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 # PaintProbe is compiled against bitwig.jar (default package, Bitwig 6.1.7 names).
 "$JDK/bin/javac" --release 21 -cp "$BW/Java/bitwig.jar:$BW/Java/libs.jar" -d "$OUT" "$ROOT/track-spacer/probe/PaintProbe.java"
 "$JAVA" -cp "$OUT:$BW/Java/bitwig.jar:$BW/Java/libs.jar" PaintProbe
+# ArrangerListProbe only reads bitwig.jar's bytecode (effect tracks + master in the arranger list); needs JDK 24+.
+"$JDK/bin/javac" -d "$OUT" "$ROOT/track-spacer/probe/ArrangerListProbe.java"
+"$JDK/bin/java" -cp "$OUT" ArrangerListProbe "$BW/Java/bitwig.jar"
