@@ -92,24 +92,6 @@ final class FollowState<T> {
         return new Step<>(shrink, grow);
     }
 
-    /** What the first press does with the track heights. */
-    enum FirstPress {
-        /** No clip selected: do nothing at all (no launcher, no time zoom, stay not zoomed). */
-        NOTHING,
-        /** Make exactly the tracks of the selected clips tall. */
-        CLIP_TRACKS,
-        /** The clip tracks are unknown (error, lane mode): Bitwig's own action on the selected tracks, as before. */
-        BITWIG_ACTION
-    }
-
-    /** First press: clipTracks = the tracks of the selected clips, or null if they couldn't be found out. */
-    static <T> FirstPress firstPress(List<T> clipTracks) {
-        if (clipTracks == null) {
-            return FirstPress.BITWIG_ACTION;
-        }
-        return clipTracks.isEmpty() ? FirstPress.NOTHING : FirstPress.CLIP_TRACKS;
-    }
-
     /**
      * The tracks of some selected items, each once, in order; items without a track
      * (trackOf returns null, e.g. not a clip) are skipped.
@@ -155,7 +137,7 @@ final class FollowState<T> {
      * Resets everything.
      */
     List<T> end(List<T> selected) {
-        List<T> result = broken || sameTracks(tall, selected) ? null : new ArrayList<>(tall);
+        List<T> result = !zoomed || broken || sameTracks(tall, selected) ? null : new ArrayList<>(tall);
         zoomed = false;
         pending = false;
         busy = false;

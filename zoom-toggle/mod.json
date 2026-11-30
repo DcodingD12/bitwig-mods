@@ -4,9 +4,9 @@
     "id": "zoom-toggle",
     "name": "Arranger: Zoom Toggle",
     "area": "Arranger",
-    "version": "0.4.1-dev.1",
+    "version": "0.5.1-dev.1",
     "author": "Silent Orbit",
-    "description": "One shortcut zooms to the selected clip and fits it into the arranger, width and height. Press again to go back.",
+    "description": "One shortcut zooms the selected clip to full width and half the arranger height. Press again to go back.",
     "documentation": "readme"
   },
   "built_against": {

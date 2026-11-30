@@ -6,29 +6,25 @@ import bml.api.Bml;
 import bitwig.obf.aCZ; // the arranger panel (also holds Bitwig's arranger actions)
 import bitwig.obf.aZJ; // the arranger view (knows whether the clip launcher is shown)
 import bitwig.obf.aZQ; // the holder of the arranger view
-import bitwig.obf.dom; // an action
-import bitwig.obf.dwF; // a widget
 import com.bitwig.flt.app.Hvv; // the application
 import java.util.List;
 
 /**
- * One action: hide the clip launcher (if shown), zoom to the selection and make the selected track tall;
- * again: back, and show the launcher again if this mod hid it.
+ * One action: zoom the selected arranger clip(s) to the full width and half the height of the arranger; again: back.
  *
- * The clip launcher shares its rows with the arranger, so a taller track would also make the launcher row tall.
- * That is why the launcher is hidden while zoomed. Arranger only: if the arranger isn't focused, nothing happens.
- * Bitwig's own actions are run on the focused widget, the way the controller API does it.
- * Only tracks with a selected clip become tall, as tall as fits into the visible arranger (HeightFit);
- * with no clip selected the key does nothing.
- * While zoomed, the tall track follows the selected clips (SelectionFollower); going back then shrinks
- * exactly the tall tracks, not whatever is selected at that moment.
- * Names are Bitwig 6.1.7 (macOS).
+ * Only clips are zoomed. With no clip selected, or after a click in an automation lane (LastPress), the key does
+ * nothing. The clip launcher is hidden while zoomed,
+ * because it shares its rows with the arranger (a taller track would make the launcher row tall too), and shown
+ * again afterwards if this mod hid it. Arranger only: if the arranger isn't focused, nothing happens.
+ * Only the clip lane's height changes (HeightFit), never an automation lane; Bitwig's own lane height actions are
+ * not used, they act on whatever lane is selected. While zoomed, the zoom follows the selected clips
+ * (SelectionFollower). Names are Bitwig 6.1.7 (macOS).
  */
 public final class ZoomToggleActions implements ActionProvider {
     private static final Bml.Mod MOD = Bml.mod("zoom-toggle");
 
-    /** Fallback only (heights unreadable): this many steps of "zoom in lane heights (selected)" up and down. */
-    static final int HEIGHT_STEPS = 40;
+    /** How much of the visible arranger height the zoomed clip fills (1 = all of it). The width is always full. */
+    static final double HEIGHT_SHARE = 0.5;
 
     private static boolean zoomed = false;
     private static boolean launcherHiddenByUs = false;
@@ -53,80 +49,58 @@ public final class ZoomToggleActions implements ActionProvider {
                 return;
             }
             aZJ view = arrangerView(arranger);
-
-            // Going in: only the tracks of the selected CLIPS become tall (with Bitwig's own lane height
-            // step, on our list instead of the track selection). No clip selected -> the key does nothing.
-            // If the clips can't be read: Bitwig's own action on the selected tracks, as before.
-            // Going back: the tall tracks may no longer be the selected ones (the tall track followed
-            // the clips, or the selection changed) -> then shrink exactly the tall ones.
-            List<Object> tallBefore = null;   // what is tall after going in (start of following)
-            List<Object> growThese = null;
-            List<Object> shrinkThese = null;
+            if (view == null) {
+                return;
+            }
+            if (LastPress.inAutomationLane(view)) {
+                return;                      // working in automation: the key leaves everything as it is
+            }
             if (zoomed) {
-                shrinkThese = SelectionFollower.stop(view);
+                zoomOut(view);
             } else {
-                List<Object> clipTracks = SelectionFollower.selectedClipTracks(view);
-                switch (FollowState.firstPress(clipTracks)) {
-                    case NOTHING:
-                        return;                  // no clip selected: nothing half done, stay not zoomed
-                    case CLIP_TRACKS:
-                        growThese = clipTracks;
-                        tallBefore = clipTracks;
-                        break;
-                    default:                     // BITWIG_ACTION
-                        tallBefore = SelectionFollower.selectedTracks(view);
-                        break;
-                }
+                zoomIn(view);
             }
-
-            dom heights = zoomed ? aCZ.Tsf : aCZ.Bqr;
-            if (!zoomed && view != null && view.waK()) {
-                view.Bqk(false);                 // hide the clip launcher while zoomed
-                launcherHiddenByUs = true;
-            }
-            boolean resized;
-            if (zoomed) {
-                resized = SelectionFollower.fitting()
-                        ? safeRelease(view)
-                        : shrinkThese != null && safeResize(view, shrinkThese, -HEIGHT_STEPS);
-            } else {
-                resized = growThese != null && safeFit(view, growThese);
-            }
-            if (!resized) {
-                if (!zoomed && growThese != null) {
-                    // fallback: Bitwig's own action grows the selected tracks -> those are the tall ones
-                    tallBefore = SelectionFollower.selectedTracks(view);
-                }
-                if (!run(focused, heights)) {
-                    // not handled (not the arranger): put the launcher back if we just hid it
-                    if (launcherHiddenByUs && view != null) {
-                        view.Bqk(true);
-                        launcherHiddenByUs = false;
-                    }
-                    return;
-                }
-                for (int i = 1; i < HEIGHT_STEPS; i++) {
-                    run(focused, heights);
-                }
-            }
-            boolean wasFitted = zoomed && TimeFit.active();
-            if (zoomed && launcherHiddenByUs && view != null) {
-                view.Bqk(true);                  // show the clip launcher again
-                launcherHiddenByUs = false;
-            }
-            // Width: after the launcher change, so the zoom is computed from the final width (TimeFit waits
-            // for the layout). If the time axis can't be reached: Bitwig's own action, as before.
-            if (wasFitted) {
-                TimeFit.restore(view);
-            } else if (zoomed || !safeTimeFit(view)) {
-                run(focused, aCZ.Or);            // arranger zoom to selection or previous (time axis)
-            }
-            if (!zoomed && tallBefore != null) {
-                SelectionFollower.start(view, tallBefore); // from now on the tall track follows the selection
-            }
-            zoomed = !zoomed;
         } catch (Throwable failure) {
             MOD.log("zoom toggle failed", failure);
+        }
+    }
+
+    private static void zoomIn(aZJ view) {
+        List<Object> clipTracks = SelectionFollower.selectedClipTracks(view);
+        if (clipTracks == null || clipTracks.isEmpty()) {
+            log("zoom in: no clip selected, nothing done", null);
+            return;
+        }
+        if (view.waK()) {
+            view.Bqk(false);                 // hide the clip launcher while zoomed
+            launcherHiddenByUs = true;
+        }
+        if (!SelectionFollower.fit(view, clipTracks)) {
+            log("zoom in: the clip lane wasn't found, nothing done", null);
+            showLauncher(view);
+            return;
+        }
+        if (!TimeFit.fit(view)) {
+            log("zoom in: the time axis wasn't found, only the height was zoomed", null);
+        }
+        SelectionFollower.start(view, clipTracks); // from now on the zoom follows the selected clips
+        zoomed = true;
+    }
+
+    private static void zoomOut(aZJ view) {
+        zoomed = false;                      // first, so a failure below can't leave the key stuck
+        SelectionFollower.stop();
+        if (!SelectionFollower.release(view)) {
+            log("zoom out: the clip lane wasn't found, height not restored", null);
+        }
+        showLauncher(view);                  // before the time zoom: TimeFit waits for the new width
+        TimeFit.restore(view);
+    }
+
+    private static void showLauncher(aZJ view) {
+        if (launcherHiddenByUs) {
+            view.Bqk(true);
+            launcherHiddenByUs = false;
         }
     }
 
@@ -135,54 +109,11 @@ public final class ZoomToggleActions implements ActionProvider {
         return holder != null && holder.vTn() ? holder.dNa() : null;
     }
 
-    /** Steps exactly these tracks; false on any problem (then Bitwig's own action is used instead). */
-    private static boolean safeResize(aZJ view, List<Object> tracks, int steps) {
-        try {
-            return SelectionFollower.resize(view, tracks, steps);
-        } catch (Throwable failure) {
-            log("changing the track height failed, using Bitwig's own step", failure);
-            return false;
-        }
-    }
-
-    /** Fits these tracks into the arranger; false on any problem (then Bitwig's own action is used instead). */
-    private static boolean safeFit(aZJ view, List<Object> tracks) {
-        try {
-            return SelectionFollower.fit(view, tracks);
-        } catch (Throwable failure) {
-            log("fitting the track height failed, using Bitwig's own step", failure);
-            return false;
-        }
-    }
-
-    private static boolean safeTimeFit(aZJ view) {
-        try {
-            return TimeFit.fit(view);
-        } catch (Throwable failure) {
-            log("fitting the width failed, using Bitwig's own zoom", failure);
-            return false;
-        }
-    }
-
-    private static boolean safeRelease(aZJ view) {
-        try {
-            return SelectionFollower.release(view);
-        } catch (Throwable failure) {
-            log("restoring the track height failed", failure);
-            return false;
-        }
-    }
-
     static void log(String what, Throwable failure) {
         if (failure == null) {
             MOD.log(what);
         } else {
             MOD.log(what, failure);
         }
-    }
-
-    /** Runs the action on the focused widget; true if a widget handled it. */
-    private static boolean run(dwF focused, dom action) {
-        return focused.BBg(action) != null;
     }
 }

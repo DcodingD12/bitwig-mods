@@ -3,8 +3,10 @@ package bitwigmods.zoomtoggle;
 import bitwig.obf.BVS; // an arranger clip (note or audio)
 import bitwig.obf.aGq; // the arranger's track list widget (owns the selection model)
 import bitwig.obf.aZJ; // the arranger view
-import bitwig.obf.bkD; // the arranger selection model (selected tracks)
-import bitwig.obf.bDm; // one track row
+import bitwig.obf.bDm; // one track row (clip lane plus open automation lanes)
+import bitwig.obf.buH; // the clip lane of one kind of track row
+import bitwig.obf.bvc; // the clip lane of the other kind of track row
+import bitwig.obf.drf; // Bitwig's UI (here: lay out now)
 import bitwig.obf.buZ; // the widget with all track rows (Bitwig's "zoom lane heights" step lives here)
 import bitwig.obf.cxg; // an observable list (here: the selected clips)
 import bitwig.obf.oxD; // what a clip sits in (knows its track)
@@ -20,22 +22,18 @@ import java.util.function.Consumer;
 import com.bitwig.flt.document.core.iface.zCn; // a track
 
 /**
- * While zoomed: when the selected CLIPS change, the tall track follows: the tracks of the selected clips
- * become tall, the previous tall ones small. Selecting only a track, or clicking into empty space
- * (no clip selected), changes nothing.
+ * While zoomed: when the selected CLIPS change, the zoom follows: the tracks of the selected clips are fitted,
+ * the previous ones go back. Selecting only a track, or clicking into empty space (no clip selected), changes nothing.
  *
  * How (Bitwig 6.1.7, read from the bytecode):
- * - Bitwig's "zoom in/out lane heights (selected)" ends in buZ.beI(int direction, true, List tracks):
- *   it steps the height of every track row whose track is in the list. Bitwig passes the selected
- *   tracks (bkD.sCA()); we pass our own list. Same code, same step size, no selection change.
  * - The arranger's selected objects (clips) are an observable list: aZJ.eNb() (arranger timeline) .yX3()
  *   (object selection, the one Bitwig's bjs/bkb use) .jvQ(). A clip (BVS) -> ZRB() (its lane) -> GwM() (its track),
  *   the same way Bitwig's bkb.scr() gets the lanes of the selected clips.
+ * - Heights: only the clip lane (bvc or buH) of the track's row is stepped, 20 px per step.
  * - The listener only notes "changed"; the work runs once on the next frame (Bitwig's frame clock),
  *   so a selection change is finished first and several events become one step.
  *
- * Any error: following stops (FollowState.fail), the second press falls back to the old behaviour.
- * Everything runs on Bitwig's UI thread (selection changes and frames).
+ * Any error: following stops (FollowState.fail). Everything runs on Bitwig's UI thread.
  */
 final class SelectionFollower implements loD, doe {
     private static final SelectionFollower INSTANCE = new SelectionFollower();
@@ -54,26 +52,12 @@ final class SelectionFollower implements loD, doe {
     private SelectionFollower() {
     }
 
-    /** The selected tracks, as Bitwig's "lane heights (selected)" step sees them; null if unknown. */
-    static List<Object> selectedTracks(aZJ arrangerView) {
-        bkD model = selectionModel(arrangerView);
-        // bkD.unz(): lane selection mode, then Bitwig steps lanes instead of tracks -> don't follow.
-        if (model == null || model.unz()) {
-            return null;
-        }
-        List<?> tracks = model.sCA();
-        return tracks == null ? null : new ArrayList<>(tracks);
-    }
-
     /**
      * The tracks of the selected arranger clips (each once; empty = no clip selected),
-     * or null if unknown (lane mode, no arranger view, any error) -> then the old behaviour is used.
+     * or null if unknown (no arranger view, any error). Bitwig's lane mode does not matter here.
      */
     static List<Object> selectedClipTracks(aZJ arrangerView) {
         try {
-            if (selectedTracks(arrangerView) == null) { // also covers lane mode (bkD.unz())
-                return null;
-            }
             cxg clips = clipSelection(arrangerView);
             return clips == null ? null : clipTracks(clips);
         } catch (Throwable failure) {
@@ -83,7 +67,7 @@ final class SelectionFollower implements loD, doe {
     }
 
     /**
-     * First press is done: these tracks were made tall. Starts listening to the clip selection.
+     * Zoomed in on these tracks. Starts listening to the clip selection.
      * Errors only switch following off.
      */
     static void start(aZJ arrangerView, List<Object> tallTracks) {
@@ -105,43 +89,13 @@ final class SelectionFollower implements loD, doe {
         }
     }
 
-    /**
-     * Second press: stops listening and returns the tracks that must become small,
-     * or null if Bitwig's own "zoom out lane heights (selected)" hits exactly the right tracks
-     * (or after an error = the old behaviour).
-     */
-    static List<Object> stop(aZJ arrangerView) {
-        try {
-            stopListening();
-            List<Object> selected = arrangerView == null ? null : selectedTracks(arrangerView);
-            return STATE.end(selected == null ? List.of() : selected);
-        } catch (Throwable failure) {
-            STATE.end(List.of());
-            failed("could not stop following the selection", failure);
-            return null;
-        }
+    /** Zooming out: stops listening. */
+    static void stop() {
+        stopListening();
+        STATE.end(List.of());
     }
 
-    /**
-     * Steps the height of exactly these tracks (steps > 0 taller, < 0 smaller) with Bitwig's own
-     * lane height step. False if the track rows weren't found (nothing changed then).
-     */
-    static boolean resize(aZJ arrangerView, List<Object> tracks, int steps) {
-        if (tracks.isEmpty()) {
-            return true;
-        }
-        buZ rows = trackRows(arrangerView);
-        if (rows == null) {
-            return false;
-        }
-        int direction = steps > 0 ? 1 : -1;
-        for (int i = 0; i < Math.abs(steps); i++) {
-            rows.beI(direction, true, tracks); // the same call Bitwig's action makes, with our list
-        }
-        return true;
-    }
-
-    /** Makes these tracks fill the visible arranger; false if heights can't be read (nothing changed then). */
+    /** Makes these tracks' clip lanes fill their share of the visible arranger; false if heights can't be read (nothing changed then). */
     static boolean fit(aZJ arrangerView, List<Object> tracks) {
         HeightFit.Rows<Object> rows = rowAccess(arrangerView);
         if (rows == null) {
@@ -150,14 +104,20 @@ final class SelectionFollower implements loD, doe {
         if (!fitMode) {
             FIT.clear(); // nothing of an earlier, broken zoom is undone later
         }
+        String before = describe(rows, tracks);
         boolean fitted = FIT.fit(tracks, rows);
+        ZoomToggleActions.log("fit " + fitted + ": target " + rows.viewport() / Math.max(1, tracks.size())
+                + ", clip lane heights " + before + " -> " + describe(rows, tracks), null);
         fitMode |= fitted;
         return fitted;
     }
 
-    /** True while zoomed by fitting: going back and following then use fit() / release(). */
-    static boolean fitting() {
-        return fitMode;
+    private static String describe(HeightFit.Rows<Object> rows, List<Object> tracks) {
+        StringBuilder text = new StringBuilder();
+        for (Object track : tracks) {
+            text.append(text.length() == 0 ? "" : "/").append(rows.height(track));
+        }
+        return text.toString();
     }
 
     /** Takes the fitted tracks back to their old height; false if the track rows weren't found. */
@@ -179,31 +139,68 @@ final class SelectionFollower implements loD, doe {
         }
         dwF scrolling = arrangerView.ocs().rcd(); // the visible part of the track list
         dwF visible = scrolling != null ? scrolling : arrangerView.ocs();
+        // Only the CLIP lane is measured and stepped. Bitwig's own step (buZ.beI) also steps every open
+        // automation lane of the track, so with automation open the heights would be wrong in both directions.
         return new HeightFit.Rows<Object>() {
             @Override
             public long viewport() {
-                return visible.vTn() ? visible.cBV() : 0; // cBV = widget height
+                // cBV = widget height; the zoomed clips fill only this share of it
+                return visible.vTn() ? (long) (visible.cBV() * ZoomToggleActions.HEIGHT_SHARE) : 0;
             }
 
             @Override
-            @SuppressWarnings({"rawtypes", "unchecked"})
             public long height(Object track) {
-                bDm[] found = new bDm[1];
-                Consumer first = widget -> {
-                    bDm row = (bDm) widget;
-                    if (found[0] == null && row.lIt() == track && row.vTn()) {
-                        found[0] = row;
-                    }
-                };
-                epr.beI(list, bDm.class, first);
-                return found[0] == null ? 0 : found[0].cBV();
+                dwF lane = clipLane(list, track);
+                return lane == null ? 0 : lane.cBV();
             }
 
             @Override
             public void step(Object track, int direction) {
-                list.beI(direction, true, List.of(track)); // Bitwig's own step; it also lays out and scrolls
+                dwF lane = clipLane(list, track);
+                if (lane instanceof bvc clips) {
+                    clips.beI(direction);   // one 20 px step of this lane only
+                } else if (lane instanceof buH clips) {
+                    clips.beI(direction);
+                } else {
+                    return;
+                }
+                drf.EO().cIi();             // lay out now, so the next height is right
+            }
+
+            @Override
+            public void show(Object track) {
+                dwF lane = clipLane(list, track);
+                if (lane != null) {         // scroll it into view, as Bitwig's step does with the row
+                    lane.beI(0L, 0L, lane.rtK(), lane.cBV(), 0f, -1.0f, false);
+                }
             }
         };
+    }
+
+    /** The clip lane of this track's shown row (not of a track nested in it), or null. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static dwF clipLane(buZ list, Object track) {
+        bDm[] row = new bDm[1];
+        Consumer firstRow = widget -> {
+            bDm candidate = (bDm) widget;
+            if (row[0] == null && candidate.lIt() == track && candidate.vTn()) {
+                row[0] = candidate;
+            }
+        };
+        epr.beI(list, bDm.class, firstRow);
+        if (row[0] == null) {
+            return null;
+        }
+        dwF[] lane = new dwF[1];
+        Consumer ownLane = widget -> {
+            dwF candidate = (dwF) widget;
+            if (lane[0] == null && candidate.vTn() && candidate.byf(bDm.class) == row[0]) {
+                lane[0] = candidate;
+            }
+        };
+        epr.beI(row[0], bvc.class, ownLane);
+        epr.beI(row[0], buH.class, ownLane);
+        return lane[0];
     }
 
     // ---- selection listener (loD): only notes the change, the work waits for the next frame ----
@@ -252,38 +249,21 @@ final class SelectionFollower implements loD, doe {
     public void aboutToPaint(dre frame) {
         unregisterClock(); // one shot
         try {
-            // vTn = shown. Lane mode (bkD.unz()) -> no following, like for the first press.
-            boolean usable = view != null && view.vTn() && selectedTracks(view) != null;
+            boolean usable = view != null && view.vTn(); // vTn = shown
             List<Object> wanted = usable && selection != null ? clipTracks(selection) : List.of();
             FollowState.Step<Object> step = STATE.follow(wanted);
-            if (fitMode) {
-                // also with unchanged tracks: a clip click after resizing the window fits again
-                if (!wanted.isEmpty()) {
-                    STATE.begin();
-                    boolean fitted = fit(view, STATE.tall());
-                    STATE.finish();
-                    if (!fitted) {
-                        failed("track rows not found, height not adjusted", null);
-                    }
-                    List<Object> clips = items(selection);
-                    if (TimeFit.active() && !clips.equals(fittedClips)) {
-                        fittedClips = clips;
-                        TimeFit.fit(view); // other clips selected: their width must fit as well
-                    }
+            // also with unchanged tracks: a clip click after resizing the window fits again
+            if (fitMode && !wanted.isEmpty()) {
+                STATE.begin();
+                if (!fit(view, STATE.tall())) {
+                    failed("clip lane not found, height not adjusted", null);
                 }
-                return;
-            }
-            if (step.isEmpty()) {
-                return;
-            }
-            STATE.begin();
-            // shrink first, grow last: Bitwig's step also scrolls to the tracks it changed -> ends on the new one
-            boolean ok = resize(view, step.shrink, -ZoomToggleActions.HEIGHT_STEPS)
-                      && resize(view, step.grow, ZoomToggleActions.HEIGHT_STEPS);
-            STATE.finish();
-            if (!ok) {
-                STATE.fail();
-                failed("track rows not found, following switched off", null);
+                List<Object> clips = items(selection);
+                if (TimeFit.active() && !clips.equals(fittedClips)) {
+                    fittedClips = clips;
+                    TimeFit.fit(view); // other clips selected: their width must follow as well
+                }
+                STATE.finish();
             }
         } catch (Throwable failure) {
             STATE.fail();
@@ -323,14 +303,6 @@ final class SelectionFollower implements loD, doe {
         return track;
     }
 
-    private static bkD selectionModel(aZJ arrangerView) {
-        if (arrangerView == null) {
-            return null;
-        }
-        aGq trackList = arrangerView.ocs();
-        return trackList == null ? null : trackList.UIe();
-    }
-
     /**
      * The outermost buZ under the arranger's track list = the one Bitwig's action uses (aGq field gNZ).
      * epr.beI visits parents before children, so the first buZ found is not one nested in a group.
@@ -338,7 +310,7 @@ final class SelectionFollower implements loD, doe {
      * "Pinned Tracks" adds a second list above it, which would be found first otherwise.
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private static buZ trackRows(aZJ arrangerView) {
+    static buZ trackRows(aZJ arrangerView) {
         aGq trackList = arrangerView == null ? null : arrangerView.ocs();
         if (trackList == null) {
             return null;

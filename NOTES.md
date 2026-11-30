@@ -6,6 +6,7 @@
 - JDK 25: `/opt/homebrew/opt/openjdk@25` (only used inside the scripts, no shell configuration changed).
 - Build: `sh tools/build-mod.sh <mod-folder>` -> `out/<mod-id>/` (helper.jar, mod.json, README.md).
   The compile jar `build/bitwig-compile.jar` is created by the first build (never share/commit it).
+- Name check on every platform: `sh tools/check-platforms.sh <mod-folder>` after a build (Windows/Linux tables stay in `build/bml-maps/`).
 - Tests: `python3 -m unittest discover -s tools` (manifest script, translate_hooks), `sh tools/test-java.sh track-height-lock` (lock rule),
   `sh tools/test-java.sh track-spacer` (spacer tags + plan + copy rule), `sh tools/test-java.sh timeline-wheel-zoom`,
   `sh tools/test-java.sh zoom-toggle` (follow-the-selection state), `sh tools/test-java.sh pinned-tracks` (pin tag, divider colour),
@@ -502,6 +503,52 @@
   when the selected clips change.
 - Name check 0.4.1 (2026-11-28, macOS incl. 6.0.11, Windows, Linux; map packs of BML 0.36.0-dev.17): OK from 6.1.1 on,
   two names missing on 6.0, 6.0.11, 6.1. All mods' README tables come from the same run (UNRESOLVED refs checked too).
+
+### Open automation lanes (0.4.2-dev.1, NOT tested in Bitwig)
+- User bug (0.4.1): zoom, open automation, press the key on/off, zoom the clip again -> only the width fitted.
+- Cause (read in 6.1.7): the track step also steps every automation lane (`bub/bui/bum.beI(I)` = `bvc.beI(I)` + `sCA(I)`;
+  `buC.beI(I)` = `buH.beI(I)` + every `bus`), and HeightFit measured the whole row (`bDm`) including them.
+- Fix: measure and step only the clip lane (`bvc` or `buH` whose nearest `bDm` is the track's row), then `drf.EO().cIi()`;
+  scroll with `dwF.beI(x, y, w, h, 0f, -1f, false)` on the lane. The 40-step fallback still steps all lanes.
+
+### Clip zoom after working in an automation lane (0.4.3-dev.1, NOT tested in Bitwig)
+- User steps: zoom clip and back, open automation, key on/off there, click clip, key -> only the width fitted (also with 0.4.2).
+- Cause (inferred from the code, matches the steps): selection mode "lanes" (`bkD.unz()` = document flag `fLj.PJ3()`) stays on
+  after clicking an automation lane. `selectedClipTracks` returned null then -> fallback `aCZ.Bqr`, which in lane mode steps the
+  selected LANE, not the clip's track.
+- Fix: selected clips are read and followed independently of lane mode; lane mode only decides what happens without a clip
+  (Bitwig's step = automation lane tall, as before). `FollowState.firstPress(clipTracks, laneMode)`, tested.
+
+### The last click decides: clip or automation lane (0.4.4-dev.1, NOT tested in Bitwig)
+- User test of 0.4.3: key after clicking in an automation lane made the CLIP tall (the clip stays selected there).
+  Wanted: automation lane clicked -> that lane; lane closed and clip clicked -> the clip, width and height.
+- Neither the clip selection nor the lane mode flag tells which one was clicked last -> hook `remember-clicked-lane`
+  (ENTRY of `dwF.Anf(Ldtt;)V`, called by `dqH` on a mouse button press; `dtt.jQ_()` = pressed widget), ancestor `btR` =
+  one automation lane (`bus` holds them; `btR.beI(int)` = one 20 px step). The lane is fitted with `HeightFit`.
+- Decision and clip selection are logged per first press ("zoom in: ...").
+- Open: that clicks in the lane's timeline reach a widget below the `btR` (inferred), everything in the real UI.
+
+### Clips only, half size (0.5.0-dev.1, NOT tested in Bitwig)
+- User test of 0.4.4, Patch Bay's Bitwig log (`~/Library/Logs/Bitwig/BitwigStudio.log`, BML 0.36.0-dev.17): the click hook was
+  composed into `dwF` but no press in an automation lane was ever recognised (`btR` ancestor never found). Reason unknown.
+- User decision: zoom clips only, half the size. Automation zoom, the hook and every Bitwig lane height step
+  (`aCZ.Bqr/Tsf`, which act on the selected LANE in lane mode) are removed.
+- `ZOOM_SHARE` = 0.5 for height (share of the scroll view) and width (`dUD.beI(start, end)` with the selection range widened).
+- Each fit is logged: "fit ...: target T, clip lane heights a -> b" (check this log first if the height is wrong).
+
+### Full width, no key in automation lanes (0.5.1-dev.1, user test in Bitwig 6.1.7 macOS: fine)
+- User test of 0.5.0: height (half) is right. Wanted: width to the end of the arranger; the key must do nothing while
+  in an automation lane (lane header highlighted).
+- Width: back to `dUD.Hqm()` (the 0.4.1 behaviour the user confirmed), `HEIGHT_SHARE` 0.5 for the height only.
+- `LastPress`: hook `remember-mouse-press` (ENTRY `dwF.Anf(Ldtt;)V`) keeps pressed widget + `dtt.SQL()` (taken as y inside
+  that widget, inferred); at the key press the y is converted with `epr.Gef(from, y, to)` into every shown `btR` and
+  compared with its height. Inside one -> the key does nothing. Logged ("last press: ...") for checking.
+
+### Name check 0.5.1-dev.1, all platforms (2026-11-30)
+- `sh tools/check-platforms.sh <mod>` (after a build): macOS maps from the installed BML 0.36.0-dev.17, Windows/Linux
+  tables cached in `build/bml-maps/0.36.0-dev.17/` (`tools/fetch_maps.py` downloads them only if missing, hashes checked).
+- 75 names: only `btu.cfM(I)V` missing on 6.0 (all three platforms); OK on 6.0.11 and 6.1-6.1.7. The one UNRESOLVED field
+  (`LWw.cfM`) is present in every pack.
 
 ## Mod: pinned-tracks (Cubase "Divide Track List") – 0.2.0-dev.6 built; 0.2.0-dev.5 tested by the user (all OK except: dragging a pinned track down keeps it pinned)
 

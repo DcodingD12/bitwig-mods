@@ -22,7 +22,6 @@ public final class FollowStateTest {
         failureStopsFollowingAndFallsBack();
         clipTracksAreUniqueAndSkipNonClips();
         twoClipsOnOneTrackMeanOneTrack();
-        firstPressOnlyWithClips();
 
         if (failures > 0) {
             throw new AssertionError(failures + " test(s) failed");
@@ -147,19 +146,6 @@ public final class FollowStateTest {
         check("B stays tall", s.tall().equals(List.of("B")));
     }
 
-    private static void firstPressOnlyWithClips() {
-        check("first press, no clip selected (only a track): do nothing",
-              FollowState.firstPress(List.of()) == FollowState.FirstPress.NOTHING);
-        check("first press, clips selected: grow their tracks",
-              FollowState.firstPress(List.of("A")) == FollowState.FirstPress.CLIP_TRACKS);
-        check("first press, clips unknown (error/lane mode): Bitwig's own action as before",
-              FollowState.firstPress(null) == FollowState.FirstPress.BITWIG_ACTION);
-
-        // the clip tracks become the tall ones; going back with track D selected (click into empty space)
-        FollowState<String> s = new FollowState<>();
-        s.start(List.of("A"));
-        check("back with D selected: shrink A, never D", List.of("A").equals(s.end(List.of("D"))));
-    }
 
     private static void check(String name, boolean ok) {
         if (!ok) {

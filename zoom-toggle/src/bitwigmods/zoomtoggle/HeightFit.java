@@ -24,11 +24,15 @@ final class HeightFit<T> {
         /** Visible height of the scrolling track list, or 0 if unknown. */
         long viewport();
 
-        /** Current height of this track's row, or 0 if it has no shown row. */
+        /** Current height of this track's clip lane (without automation lanes), or 0 if it isn't shown. */
         long height(T track);
 
         /** One lane height step on this track: direction +1 taller, -1 smaller. */
         void step(T track, int direction);
+
+        /** Scrolls this track's clip lane into view. */
+        default void show(T track) {
+        }
     }
 
     private final Map<T, Integer> made = new LinkedHashMap<>();
@@ -57,6 +61,7 @@ final class HeightFit<T> {
         for (T track : shown) {
             adjust(track, share, rows);
         }
+        rows.show(shown.get(shown.size() - 1));
         return true;
     }
 

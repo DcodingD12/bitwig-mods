@@ -8,7 +8,7 @@ import bitwig.obf.dsB; // Bitwig's frame clock
 import com.bitwig.base.geom.mLC; // an axis (mLC.beI = horizontal)
 
 /**
- * The width: the selected clips fill the visible time axis exactly, and going back restores the old view.
+ * The width: the selected clips fill the visible time axis, and going back restores the old view.
  *
  * Uses Bitwig's own "zoom to selection" on the arranger's time axis (dUD.Hqm), not the toggle action
  * "zoom to fit selection or previous" (which may jump back instead of fitting). It runs a few frames after the
@@ -86,7 +86,7 @@ final class TimeFit implements doe {
                 time.beI(savedZoom, true, false);
                 time.Gef(savedOffset);
             } else {
-                time.Hqm();              // Bitwig's "zoom to selection" on this axis
+                time.Hqm();              // Bitwig's "zoom to selection" on this axis: full width
             }
         } catch (Throwable failure) {
             saved = false;
