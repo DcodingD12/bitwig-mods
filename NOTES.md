@@ -1068,7 +1068,7 @@ The official Controller API can't change the UI layout at all -> only possible a
   (maps of BML 0.36.0-dev.17; Windows/Linux packs reused from the earlier download, hashes found in each map.json);
   all remaining UNRESOLVED fields/classes present in all packs.
 
-## Mod: listen-bus (source not committed; dropped from out/ in favour of bypass-master-effects) (one button: master through a "Listen Bus" effect track) – 0.2.0-dev.1 (menu row NOT tested; 0.1.0-dev.2 routing reported working)
+## Mod: listen-bus (removed; replaced by bypass-master-effects, source never committed, folder deleted on 2026-11-30) (one button: master through a "Listen Bus" effect track) – 0.2.0-dev.1 (menu row NOT tested; 0.1.0-dev.2 routing reported working)
 - Wish (2026-11-29): a listen bus like Studio One; monitoring plug-ins stay out of the export. Way A: Bitwig's own routing
   (way B, if A fails: switch master plug-ins off during export).
 - Routing API (6.1.7, read only): track channel `PiT` (`GJy.np2()` = master, `GJy.iUU()` = effect tracks,
@@ -1105,7 +1105,7 @@ The official Controller API can't change the UI layout at all -> only possible a
   `BounceTask.doStartAfterRealtime()` and on again after `clearBypassTracksAfterRendering()`. Cancel/failure untested.
 - Name check 0.1.0-dev.2 (2026-11-29, BML 0.36.0-dev.17 maps; Windows/Linux packs from the earlier download, hashes
   found in each map.json): 30 names OK on macOS 6.0-6.1.7 and Windows/Linux 6.0-6.1.7, nothing UNRESOLVED.
-- Wish (2026-11-29): export through a clean master chain. The user had listen-bus deleted from out/ (source folder kept).
+- Wish (2026-11-29): export through a clean master chain. The user had listen-bus removed (source folder deleted on 2026-11-30).
 - PITFALL: the 15th `dXL.IvP` in `cKJ.Gef(bMt)` ("Open target folder", Bitwig's last option) is replaced by
   `stem-export-bus-fx` (it adds "Stems include group, return and master effects") -> preparation stops.
 - 0.1.0-dev.1 appended the checkbox BEFORE_RETURN, i.e. after the column's closing 10 px gap (user: bigger spacing).
@@ -1144,8 +1144,8 @@ The official Controller API can't change the UI layout at all -> only possible a
 - `effect-track-before-premaster`: REPLACE_CALL in `GJy.beI(int,Eoh)` on `beI(PiT,int)`;
   `group-track-to-premaster`: REPLACE_CALL in `GJy.Gef(int,Eoh)` on `beI(sJU,int)`.
 - Menu row: REPLACE_CALL on `dMt.beI(dwF,dom)` call 3 in `aZJ` / `bnG`, call 5 in `bBY` (calls there: 1 other row,
-  2 instrument, 3 audio, 4 effect, 5 group). listen-bus replaces call 4 in all three, so both mods can be on; in
-  `bBY` its row therefore sits after the effect row, not after the group row as its README says.
+  2 instrument, 3 audio, 4 effect, 5 group). The removed mod listen-bus replaced call 4 in all three, so call 4 was left free; in
+  `bBY` the row sits after the effect row, not after the group row as the new-track-output README says.
 - Build: 11 hooks, round trip OK, name check OK (macOS, Windows, Linux 6.0–6.1.7).
 - User test 2026-11-30 (6.1.7, macOS): works (log: Pre-Master added, tracks sent, 0 refused; new tracks redirected).
   Not reported: grouping tracks that go to the Pre-Master.

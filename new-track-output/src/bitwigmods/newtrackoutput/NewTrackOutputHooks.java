@@ -34,7 +34,7 @@ import java.util.function.Supplier;
  *
  * "Add Pre-Master" is a row in the three menus with Bitwig's "Add ... Track" rows. The start of each method
  * notes where the project is; the call that adds "Add Effect Track" (in the empty area: "Add Group Track",
- * because the mod Listen Bus replaces the other call there) adds ours after it.
+ * because the former mod Listen Bus replaced the other call there) adds ours after it.
  *
  * Names are Bitwig 6.1.7 (macOS).
  */
