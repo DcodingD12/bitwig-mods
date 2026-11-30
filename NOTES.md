@@ -13,6 +13,7 @@
   `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh mixer-hide` (hide tag + eye click), `sh tools/test-java.sh browser-preview-volume` (CC rule),
   `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes),
   `sh tools/test-java.sh master-strip` (fader height), `sh tools/probe-master.sh` (master-strip fader layout),
+  `sh tools/test-java.sh new-track-output` (tags, redirect rule),
   `sh tools/probe-pinned.sh` (pinned-tracks: visibility rules, area layout, divider colour with Bitwig's real classes).
 - All `@Hook` methods of a mod must be in ONE class (the manifest's single helper class); `finish_manifest.py` refuses
   more. The offline check (PREPARE_OK) does NOT notice a hook call that points to a missing method.
@@ -1089,3 +1090,33 @@ The official Controller API can't change the UI layout at all -> only possible a
 - Checks: build + round trip, names macOS 6.0-6.1.7, offline check on a BML copy PREPARE_OK.
 - Open (only in Bitwig): the option appears; the switches take effect BEFORE rendering starts; switched on again after
   finish, cancel and error; no crash from changing the document at those moments; plug-in latency/tails.
+
+## Mod: new-track-output (new audio/instrument tracks get a chosen track as output)
+
+### Findings (Bitwig 6.1.7, read only)
+- Route a track to a track: `PiT.kWU().BBg(target.xx())` (`kWU` = output chooser `uZU`, `xx` = the channel as destination
+  `vE`); same call as `ApiDawProjectImporter`. Group as target: its master `GJy.smz()`.
+- Track factories: `GJy.Gef(fV)` and `GJy.sCA(fV)` (`fV.beI` instrument, `fV.Gef` audio; effect tracks use `sCA` too).
+  "Add Empty Instrument/Audio Track" = `GJy.xw3()` / `GJy.rCI()`: factory, undo bracket, `beI(sJU)` -> `GJy.beI(sJU,int)`.
+  Effect tracks are inserted via `beI(PiT,int)`, so a hook on `GJy.beI(sJU,int)` never sees them.
+
+### Implementation (0.1.0-dev.1)
+- `new-track-made`, `new-track-made-attached` (WRAP_RETURN on the factories) remember the new `PiT`;
+  `new-track-inserted` (BEFORE_RETURN on `GJy.beI(sJU,int)`) sets the output if the parent is the top level and a track
+  is tagged `#newtracks`. Menu rows via the framework "Actions and Menus".
+- Checked: `sh tools/test-java.sh new-track-output`, build (3 hooks, round trip), name check macOS/Windows/Linux.
+- Not checked at that time: offline prepare, anything inside Bitwig. Open: whether Bitwig sets the default output again after
+  inserting (would undo ours), whether the change lands in the creating undo step, drag-and-drop creation.
+
+### Pre-Master (0.2.0-dev.1)
+- "Add Pre-Master": effect track via `GJy.beI(-1, null)`, title, `#premaster` + `#newtracks`; every channel whose
+  output is the master (`kWU().mEL() == top.smz().xx()`, the default test Bitwig uses in `uZU.nhI()`) is sent to it.
+- `effect-track-before-premaster`: REPLACE_CALL in `GJy.beI(int,Eoh)` on `beI(PiT,int)`;
+  `group-track-to-premaster`: REPLACE_CALL in `GJy.Gef(int,Eoh)` on `beI(sJU,int)`.
+- Menu row: REPLACE_CALL on `dMt.beI(dwF,dom)` call 3 in `aZJ` / `bnG`, call 5 in `bBY` (calls there: 1 other row,
+  2 instrument, 3 audio, 4 effect, 5 group). listen-bus replaces call 4 in all three, so both mods can be on; in
+  `bBY` its row therefore sits after the effect row, not after the group row as its README says.
+- Build: 11 hooks, round trip OK, name check OK (macOS, Windows, Linux 6.0–6.1.7).
+- User test 2026-11-30 (6.1.7, macOS): works (log: Pre-Master added, tracks sent, 0 refused; new tracks redirected).
+  Not reported: grouping tracks that go to the Pre-Master.
+
