@@ -1,73 +1,18 @@
 # Arranger: Track Spacer
 
-Adds an empty gap of a few pixels above or below tracks in the arranger, like REAPER's track spacers
-("Insert spacer before/after tracks"). **No extra track** is created: nothing changes in the mixer,
-track numbers stay the same.
+Adds a gap above or below tracks in the arranger, like REAPER's track spacers. No extra track is created.
 
-Needs **Framework: Actions and Menus** (`action-menu-composition-framework`) to be enabled too.
+Needs the mod **Framework: Actions and Menus**, enabled.
 
-## How to use it
+## Use
+Right-click a track (also groups, effect tracks and the master) > **Insert Spacer Before / After Tracks** or
+**Remove Spacer**.
 
-Right-click a track (its header in the arranger):
-
-- **Insert Spacer Before Tracks** adds a gap above the selected tracks.
-- **Insert Spacer After Tracks** adds a gap below the selected tracks.
-- **Remove Spacer** removes every gap that touches the selected tracks (above or below them).
-
-Group tracks work too: "before" puts the gap above the group's header, "after" below the end of the
-group (below its tracks when the group is open, right below the header when it is closed).
-
-Effect tracks and the project's master track work the same way (right-click their header in the arranger).
-They count as a list of their own: the effect tracks from top to bottom, then the master track. So a gap
-between the last effect track and the master track is found from either side, but the gap below the last
-normal track and the gap above the first effect track are two different gaps.
-A group's own master track has no row of its own in the arranger (its group header stands for it), so it gets no gap.
-
-With several selected tracks, each block of tracks that sit next to each other gets one gap
-(above its first or below its last track). If there already is a gap at that spot, no second one is added.
-Spacers are **not part of Undo**: inserting or removing one adds no entry to Edit > Undo, and Cmd+Z / Redo of
-other changes never adds, removes or changes a spacer. A spacer only changes through the menu (or by editing the
-tag in the comment yourself). The project is marked as changed, so save it (Cmd+S) to keep the spacer.
-
-The gap shows in the track headers, the timeline and the clip launcher column of the arranger, so they stay lined up.
-It is painted in the arranger's background colour (no track colour, no selection colour).
-
-A copy of a track or effect track (Duplicate, Copy & Paste) does not get the gap: its spacer tags are removed, the rest of
-its comment stays. Moving or grouping a track keeps its gap.
-
-## Where the gap is stored
-
-In the track's comment, as a tag:
-
-- `#spacer-before`: a gap of 16 pixels above the track
-- `#spacer-after`: a gap of 16 pixels below the track
-- `#spacer-before=30`: the same with a size of your own (1 to 400 pixels)
-
-You can type or edit these tags yourself (in the inspector); the gap follows right away.
-They are saved with the project.
+## Good to know
+- Stored as `#spacer-before` / `#spacer-after` in the track comment (16 px; own size: `#spacer-before=30`).
+- Not part of Undo; save to keep it.
+- Copies of a track get no gap.
 
 ## Bitwig versions
 
-Written against Bitwig 6.1.4 names (macOS), like the other mods in this repository, so BML's map packs
-translate it to other versions. Checked offline (names only):
-
-| Bitwig | macOS | Windows | Linux |
-|---|---|---|---|
-| 6.0, 6.0.11 | not available | not available | not available |
-| 6.1, 6.1.1 | not available | name check passed | name check passed |
-| 6.1.2, 6.1.3 | name check passed | name check passed | name check passed |
-| 6.1.4 | reference build | name check passed | name check passed |
-| 6.1.7 | tested in Bitwig | name check passed | name check passed |
-| 6.1.10 | name check passed | not checked | not checked |
-
-The name check only shows that every Bitwig name the mod uses exists in that version.
-**Not available** means that a name the mod needs doesn't exist in that version (here: marking the
-project as changed).
-**Not tested in Bitwig on Windows or Linux.**
-
-It is a pre-release that works in daily use on Bitwig 6.1.7 (macOS), but expect rough edges.
-
-## Known limits (prototype)
-
-- The tags are part of the comment, so they show wherever Bitwig shows the comment.
-- The menu entries are menu-only (no shortcut, not in the Commander).
+Tested on 6.1.7 (macOS). Name check only (not tested in Bitwig): macOS 6.1.2 – 6.1.10, Windows and Linux 6.1 – 6.1.7.

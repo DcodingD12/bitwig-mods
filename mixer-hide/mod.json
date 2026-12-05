@@ -4,7 +4,7 @@
     "id": "mixer-hide",
     "name": "Mixer: Hide Tracks",
     "area": "Mixer",
-    "version": "0.3.1-dev.1",
+    "version": "0.3.2-dev.1",
     "author": "Silent Orbit",
     "description": "Eye button in the mixer hides the selected tracks there (not in the arranger).",
     "documentation": "readme"

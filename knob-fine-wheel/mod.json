@@ -4,7 +4,7 @@
     "id": "knob-fine-wheel",
     "name": "Devices: Knob Fine Wheel",
     "area": "Devices",
-    "version": "0.4.0-dev.1",
+    "version": "0.4.1-dev.1",
     "author": "Silent Orbit",
     "description": "Mouse wheel over a device knob, volume fader or pan changes the value in small steps.",
     "documentation": "readme"

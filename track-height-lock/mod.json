@@ -4,7 +4,7 @@
     "id": "track-height-lock",
     "name": "Arranger: Track Height Lock",
     "area": "Arranger",
-    "version": "0.3.2-dev.1",
+    "version": "0.3.3-dev.1",
     "author": "Silent Orbit",
     "description": "Locks the height of chosen arranger tracks. Right-click a track to lock or unlock.",
     "documentation": "readme"

@@ -4,7 +4,7 @@
     "id": "master-strip",
     "name": "Mixer: Master Track Always Visible",
     "area": "Mixer",
-    "version": "0.6.1-dev.1",
+    "version": "0.6.2-dev.1",
     "author": "Silent Orbit",
     "description": "Master track's mixer channel at the right edge of the window, with an on/off button.",
     "documentation": "readme"

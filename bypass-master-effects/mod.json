@@ -4,7 +4,7 @@
     "id": "bypass-master-effects",
     "name": "Export: Bypass Master Effects",
     "area": "Export",
-    "version": "0.1.0-dev.2",
+    "version": "0.1.1-dev.1",
     "author": "Silent Orbit",
     "description": "Export Audio option that switches the master track's devices off for the export and on again afterwards.",
     "documentation": "readme"
