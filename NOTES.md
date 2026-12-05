@@ -13,7 +13,7 @@
   `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh mixer-hide` (hide tag + eye click), `sh tools/test-java.sh browser-preview-volume` (CC rule),
   `sh tools/probe-layout.sh` (layout + painting with Bitwig's real classes, arranger list bytecode check),
   `sh tools/test-java.sh master-strip` (fader height), `sh tools/probe-master.sh` (master-strip fader layout),
-  `sh tools/test-java.sh new-track-output` (tags, redirect rule),
+  `sh tools/test-java.sh new-track-output` (tags, redirect rule), `sh tools/test-java.sh zoom-to-clips` (latest clip end, range + right margin),
   `sh tools/probe-pinned.sh` (pinned-tracks: visibility rules, area layout, divider colour with Bitwig's real classes).
 - All `@Hook` methods of a mod must be in ONE class (the manifest's single helper class); `finish_manifest.py` refuses
   more. The offline check (PREPARE_OK) does NOT notice a hook call that points to a missing method.
@@ -1176,3 +1176,36 @@ The official Controller API can't change the UI layout at all -> only possible a
 - User test 2026-11-30 (6.1.7, macOS): works (log: Pre-Master added, tracks sent, 0 refused; new tracks redirected).
   Not reported: grouping tracks that go to the Pre-Master.
 
+## Mod: zoom-to-clips (one shortcut: the arranger shows bar 1 to the end of the last clip) – 0.1.0-dev.1, NOT tested in Bitwig
+
+- History: built first as zoom-to-loop (zoom to the loop region, same session, never committed/released). The user changed
+  the wish: range = project start (beat 0) to the latest arranger clip end over ALL tracks (groups, closed groups,
+  effect tracks, out of view; muted clips count; automation and launcher clips don't; loop/selection irrelevant).
+  No clips -> nothing. Loop mode replaced, folder/action renamed, zoom-to-loop artifacts deleted.
+- Action `zoom_to_clips_all` "Zoom to All Clips" (category arranger, bound on the project window like zoom-toggle).
+  The framework has no API for a default key -> none assigned.
+- Findings (read in the installed 6.1.10 jar, names mapped with BML's official `macos-6.1.7__macos-6.1.10` remap):
+  - Track -> arranger clips: Bitwig's own document API `ApiTrack.clipTimeline()` = `fwd.ovW().MEj()` (cUG, wrapped as
+    ApiClipEventTimeline). 6.1.7: `PiT.ZNA()` (CFn) -> `CFn.DYQ()` (v3r, extends snd ... MAM) -> `snd.beI()` = read-only list
+    of the timeline's objects (6.1.10 `mPM.sxw()`: unmodifiable field list). Items: arranger clips `BVS` (6.1.10 `fuq`,
+    impl `hCU` -> LKG) with `AwH.oiY()` = end (beats). Bitwig's own content end of such a timeline (`MAM.UL3`) is exactly
+    max(`nOX`) over that list. Launcher clips live in slots (`YQN`/`tRm`), automation in other timelines.
+  - Project -> tracks: `aCZ.cdX()` is the project (`esF` implemented by `nB3` = 6.1.7 `CmH`, base `TzU`); `TzU.svk()` = top-level
+    group (6.1.10 `SzI.eZk()`); groups `GJy.xDy()` (tracks/groups), `iUU()` (effect tracks), `smz()` (master track), the same
+    getters track-spacer uses. Recursion through every group level (document level, so closed groups count).
+  - Rejected: Bitwig's "jump to end of arrangement" value (`root.y1R().Rik().EcR()`): a cached content end of the top-level
+    lane built from computed meta clips (`df`, lazily recalculated in `df.QlV`); unclear what it contains and when it's fresh.
+  - Zoom (unchanged from the loop version): `dUD.beI(start, end)` = Bitwig's zoom to range (zoom = range / (viewport - margins),
+    range start `left` px from the edge, scroll set by a deferred runnable), margins `dxM.BBg()`/`unz()` = 16 logical px
+    (`timeline.X3E` -> `LgX.wN()` -> `JcO.QOQ` = `Cwy(16)`), viewport `dUD.Gak()`. Time axis as in zoom-toggle's TimeFit.
+- `ClipRange` (pure, tested): `latestEnd` (max, NaN if none/broken), `rangeFor(0, end, ...)` adds
+  extra = L * (r*V - b) / (V - a - r*V) so the right gap is r*V (`RIGHT_SHARE` 0.06); left gap = Bitwig's 16 px.
+- Build (with `finish-remapped.sh`, see Environment): `MODKIT_FINISH_OK hooks=0 non_public=0` against the real 6.1.10 jar;
+  translated calls checked one by one against the path above. Round trip OK; release helper.jar translated 6.1.4 -> 6.1.10
+  with BML's remapper identical (javap) to the finished copy. 45 uses, no declarer differs from zoom-toggle's shared rows.
+  Name check: OK on macOS 6.0–6.1.10, Windows/Linux 6.0–6.1.7 (no 6.1.10 Windows/Linux tables cached). UNRESOLVED field
+  `LWw.cfM` (horizontal axis) present in every pack (known).
+- ZIP: `out/zoom-to-clips-0.1.0-dev.1.zip` (not in `out/` any more on 2026-12-05).
+- Open (only in Bitwig): that every clip kind (audio, note, also comping takes) is in the main clip timeline and nothing
+  else is; that the deferred scroll lands right from the framework's action; the look of the margins; arranger in a second
+  window; zoom limits; Patch Bay's offline check (not run).

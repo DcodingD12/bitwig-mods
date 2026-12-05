@@ -7,6 +7,7 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) that run on [**
 | [**Track Height Lock**](track-height-lock/README.md) | Lock the arranger height of chosen tracks so it can't be changed by accident. |
 | [**Track Spacer**](track-spacer/README.md) | Add an empty gap above or below tracks (also effect tracks and the master track), like REAPER's "Insert spacer before/after tracks". No extra track is created. |
 | [**Zoom Toggle**](zoom-toggle/README.md) | One key hides the clip launcher, zooms the selected clip to full width and half the arranger height; press again to go back. |
+| [**Zoom to All Clips**](zoom-to-clips/README.md) | One key zooms and scrolls the arranger so bar 1 to the end of the last clip fills the width. |
 | [**Timeline Wheel Zoom**](timeline-wheel-zoom/README.md) | Plain mouse wheel over the timeline ruler (arranger and detail editor / piano roll) zooms the time axis smoothly around the mouse. |
 | [**Pinned Tracks**](pinned-tracks/README.md) | Like Cubase's "Divide Track List": pinned tracks stay fixed at the top of the arranger with their own scrolling and adjustable height, the rest scrolls below. Drag tracks in to pin, out to unpin. |
 | [**Mixer: Hide Tracks**](mixer-hide/README.md) | An eye button in the mixer hides the selected tracks there; the arranger stays as it is. |
@@ -22,7 +23,7 @@ All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). O
 
 - Bitwig Studio **6.1.2 – 6.1.7** on **macOS**.
 - [Patch Bay](https://github.com/shaboogen-dev/Patchbay) with BML. The mods don't run without it.
-- **Framework: Actions and Menus** (`action-menu-composition-framework`), enabled, for Track Height Lock, Track Spacer, Zoom Toggle, Pinned Tracks, Mixer: Hide Tracks, Mixer: Master Track Always Visible and Output for New Tracks. Timeline Wheel Zoom, Knob Fine Wheel, Browser Preview Volume and Export: Bypass Master Effects don't need it.
+- **Framework: Actions and Menus** (`action-menu-composition-framework`), enabled, for Track Height Lock, Track Spacer, Zoom Toggle, Zoom to All Clips, Pinned Tracks, Mixer: Hide Tracks, Mixer: Master Track Always Visible and Output for New Tracks. Timeline Wheel Zoom, Knob Fine Wheel, Browser Preview Volume and Export: Bypass Master Effects don't need it.
 - Pinned Tracks runs on Bitwig 6.1.4 and 6.1.7 only (a method it needs is missing in older versions).
 
 ## Installation
@@ -37,6 +38,7 @@ All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). O
 - **Track Height Lock:** right-click a track > *Lock / Unlock track height*. The track gets `#lock` in its comment and ` (L)` in its name and ignores all height changes. Not undoable; save to keep it.
 - **Track Spacer:** right-click a track (also an effect track or the master track) > *Insert Spacer Before / After Tracks* or *Remove Spacer*. Stored as `#spacer-before` / `#spacer-after` (optionally `=30` for the size in px) in the comment. Not part of Undo; not copied when duplicating a track.
 - **Zoom Toggle:** assign a key to **Zoom to Fit Selection (Toggle)** in *Settings > Shortcuts*. It zooms the selected clip to full width and half the arranger height (following the selection) and goes back on the second press.
+- **Zoom to All Clips:** assign a key to **Zoom to All Clips** in *Settings > Shortcuts*. It zooms and scrolls the arranger so everything from bar 1 to the end of the last arranger clip (any track, also in closed groups) fills the width; nothing else changes.
 - **Timeline Wheel Zoom:** turn the wheel over the ruler of the arranger or the detail editor (piano roll), no modifier needed. With Shift/Cmd/Alt/Ctrl held, the wheel behaves as before.
 - **Pinned Tracks:** right-click a top-level track > *Pin to Top* / *Unpin*. Stored as `#pin` in the comment; undoable. Pinned tracks sit between the ruler and the scrolling tracks in every arranger column (track headers, timeline, clip launcher), followed by a thin divider in the bar line colour and a 20 px gap. They can be reordered by drag and drop within the pinned area. The pinned area scrolls on its own (with its own scroll bar when needed) and its lower edge can be dragged to resize it (empty space when taller; the height is not saved). Drag tracks into it to pin them, drag them back into the lower area to unpin them (two undo steps).
 - **Mixer: Hide Tracks:** select tracks and click the eye above the mixer's section icons to hide them; click again (or with no track selected) to show them. Also in the track's right-click menu. Stored as `#mixhide` in the comment; not part of Undo.
