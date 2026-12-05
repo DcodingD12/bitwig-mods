@@ -13,5 +13,6 @@ case "$(uname -m)" in
   *)     JAVA="$BW/PlugIns/JavaVM-x64.bundle/Contents/Home/bin/java" ;;
 esac
 rm -rf "$OUT"; mkdir -p "$OUT"
-"$JDK/bin/javac" --release 25 -cp "$BW/Java/bitwig.jar:$BW/Java/libs.jar" -d "$OUT" "$ROOT/master-strip/probe/MasterProbe.java"
-"$JAVA" -cp "$OUT:$BW/Java/bitwig.jar:$BW/Java/libs.jar" MasterProbe
+BITWIG_JAR="$(sh "$ROOT/tools/probe-jar.sh")" # 6.1.7 names, also with a newer Bitwig installed
+"$JDK/bin/javac" --release 25 -cp "$BITWIG_JAR:$BW/Java/libs.jar" -d "$OUT" "$ROOT/master-strip/probe/MasterProbe.java"
+"$JAVA" -cp "$OUT:$BITWIG_JAR:$BW/Java/libs.jar" MasterProbe

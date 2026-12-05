@@ -7,7 +7,7 @@
 - Build: `sh tools/build-mod.sh <mod-folder>` -> `out/<mod-id>/` (helper.jar, mod.json, README.md).
   The compile jar `build/bitwig-compile.jar` is created by the first build (never share/commit it).
 - Name check on every platform: `sh tools/check-platforms.sh <mod-folder>` after a build (Windows/Linux tables stay in `build/bml-maps/`).
-- Tests: `python3 -m unittest discover -s tools` (manifest script, translate_hooks), `sh tools/test-java.sh track-height-lock` (lock rule),
+- Tests: `python3 -m unittest discover -s tools` (manifest script, translate_hooks, obf_remap, view_jar), `sh tools/test-java.sh track-height-lock` (lock rule),
   `sh tools/test-java.sh track-spacer` (spacer tags + plan + copy rule), `sh tools/test-java.sh timeline-wheel-zoom`,
   `sh tools/test-java.sh zoom-toggle` (follow-the-selection state), `sh tools/test-java.sh pinned-tracks` (pin tag, divider colour),
   `sh tools/test-java.sh knob-fine-wheel` (wheel steps), `sh tools/test-java.sh mixer-hide` (hide tag + eye click), `sh tools/test-java.sh browser-preview-volume` (CC rule),
@@ -21,6 +21,32 @@
   `invert_remap.py` reads `$BML`, `make_uses.py` reads `$JDK` (defaults as before).
   Known: `build-mod.sh` still fails if the repo path contains a space (javac `@sources.txt`); `test-java.sh` handles it.
 - Offline check (`loader/prepare-mod.sh`) overwrites `loader/mod-runtime` in the BML folder -> only after asking.
+- **Since 2026-12 Bitwig 6.1.10 is installed** (log: "Starting application version 6.1.10", Patch Bay BML dev.17 has a
+  `macos-6.1.10` map pack). Decision (2026-12-05): the sources of all mods STAY in 6.1.7 names; the tooling translates.
+  `build/bitwig-compile.jar` is the 6.1.7 one (made 2026-11-14): never delete or regenerate it, there is no 6.1.7 jar any
+  more (build-mod.sh refuses to make a new one from another version). Rejected: moving all sources to 6.1.10 names
+  (hand work in 12 mods incl. @Hook strings and probes, would repeat with every Bitwig update).
+- Build with a newer Bitwig: `build-mod.sh` compares build.json `translate_to.installed` with Info.plist and, if they
+  differ, calls `tools/finish-remapped.sh`: `tools/HookNames.java` translates the @Hook `method`/`call` strings (and
+  refuses any Bitwig class/member without a row in BML's official `macos-6.1.7__macos-6.1.10` remap), BML's helper
+  remapper translates the rest, `modkit finish` checks against the REAL installed jar, hooks.json is translated back
+  (round trip checked) and the classes get plain 6.1.7 names without the kit's annotations.
+  `translate-mod.sh` then builds the 6.1.4 release as before; its inverse remap takes the class hierarchy from the
+  compile jar (from the 6.1.10 jar, inherited calls like `zwV.wze` would silently stay untranslated).
+  With 6.1.7 installed the scripts behave as before.
+- Probes with a newer Bitwig: `tools/probe-jar.sh` makes `build/bitwig-view-macos-6.1.7.jar` (`tools/view_jar.py`: the
+  installed jar renamed back to 6.1.7 names; tests only, never share it). The probes themselves are unchanged. Limit:
+  they now check 6.1.10's code under 6.1.7 names.
+- Verified 2026-12-05: all 12 mods build; for the 11 built earlier with the real 6.1.7 jar (copies in `build/ref-6-1-7/`)
+  the released helper.jar code and uses.tsv are identical, mod.json and hooks.json equal apart from list order and
+  the modkit version. All Java tests, `python3 -m unittest discover -s tools` (14) and the three probe scripts pass.
+- Name check 2026-12-05 (`check-platforms.sh`): all 12 mods have every name on macOS 6.1.10 (names only; NOT tested in
+  Bitwig 6.1.10, offline check not run). No Windows/Linux 6.1.10 tables in `build/bml-maps/` -> unchecked there.
+  Older gaps as before: track-height-lock / track-spacer / mixer-hide not on 6.0, 6.0.11 (+ macOS 6.1, 6.1.1 for the
+  first); pinned-tracks only macOS 6.1.7 and 6.1.10 (Windows/Linux 6.1.4, 6.1.7); zoom-toggle not on 6.0.
+- Next Bitwig update: needs a BML with the map pack `macos-<new>` containing `macos-6.1.7__macos-<new>`; set `MAPS_BML`
+  (default in finish-remapped.sh, probe-jar.sh, translate-mod.sh: BML 0.36.0-dev.17). New code for newer Bitwig
+  features must still be written in 6.1.7 names (classes that only exist in newer versions can't be used).
 
 ## Mod: track-height-lock (lock the track height)
 

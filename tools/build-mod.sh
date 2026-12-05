@@ -55,6 +55,13 @@ fi
 # The compile jar (Bitwig's classes, renamed to bitwig.obf.*, no method bodies) is made once.
 COMPILE="$ROOT/build/bitwig-compile.jar"
 mkdir -p "$ROOT/build"
+# Source names of this mod and the installed Bitwig (they differ after a Bitwig update, see step 5).
+SRC_NAMES="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("translate_to", {}).get("installed", ""))' "$MOD/build.json" 2>/dev/null || true)"
+INSTALLED="macos-$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$BITWIG_JAVA_DIR/../Info.plist" 2>/dev/null || echo unknown)"
+if [ ! -f "$COMPILE" ] && [ -n "$SRC_NAMES" ] && [ "$SRC_NAMES" != "$INSTALLED" ]; then
+  echo "BUILD_ERROR: $COMPILE is missing. It must be made from Bitwig $SRC_NAMES (the source's names), installed is $INSTALLED." >&2
+  exit 1
+fi
 if [ ! -f "$COMPILE" ]; then
   "$JAVA" -jar "$KIT/bml-modkit.jar" compile-jar "$BITWIG_JAR" "$COMPILE"
 fi
@@ -84,8 +91,16 @@ find "$MOD/src" -name '*.java' > "$WORK/sources.txt"
   -d "$WORK/classes" @"$WORK/sources.txt"
 
 # 5. Finish: checks the @Hook methods against Bitwig's jar and writes hooks.json.
-# shellcheck disable=SC2086 # DEPS is split into separate jar arguments on purpose
-"$JAVA" -jar "$KIT/bml-modkit.jar" finish "$WORK/classes" "$WORK/hooks.json" "$BITWIG_JAR" "$LIBS_JAR" $(echo "$DEPS" | tr ':' ' ')
+#    If the installed Bitwig is newer than the names the source uses (build.json "translate_to"."installed",
+#    e.g. 6.1.7 names with Bitwig 6.1.10 installed), tools/finish-remapped.sh checks against the installed jar
+#    through BML's official remap instead and gives hooks and classes the source names again.
+if [ -n "$SRC_NAMES" ] && [ "$SRC_NAMES" != "$INSTALLED" ]; then
+  # shellcheck disable=SC2086 # DEPS is split into separate jar arguments on purpose
+  sh "$ROOT/tools/finish-remapped.sh" "$MOD_ID" "$SRC_NAMES" "$INSTALLED" $(echo "$DEPS" | tr ':' ' ')
+else
+  # shellcheck disable=SC2086 # DEPS is split into separate jar arguments on purpose
+  "$JAVA" -jar "$KIT/bml-modkit.jar" finish "$WORK/classes" "$WORK/hooks.json" "$BITWIG_JAR" "$LIBS_JAR" $(echo "$DEPS" | tr ':' ' ')
+fi
 
 # 6. helper.jar
 "$JAR_TOOL" --create --file "$OUT/helper.jar" -C "$WORK/classes" .

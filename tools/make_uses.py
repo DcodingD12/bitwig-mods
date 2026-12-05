@@ -67,7 +67,11 @@ for kind, ref in refs(helper):
     real_desc = to_real_desc(desc)
     # Candidates: remap rows with this source name/descriptor; keep the one declared in the real hierarchy.
     # (check_uses.py / the round trip in translate-mod.sh verify the result afterwards.)
-    cand = [v for k, v in fwd_m.items() if k[1] == name and k[2] == desc and v[2] == real_desc]
+    # The row of the called class itself goes first (the remap also has rows for inherited members): another
+    # method with the same source name and descriptor elsewhere may translate to a different name.
+    own = fwd_m.get((owner, name, desc))
+    cand = [own] if own and own[2] == real_desc else []
+    cand += [v for k, v in fwd_m.items() if k[1] == name and k[2] == desc and v[2] == real_desc]
     real_member = None
     for ro, rn, rd in cand:
         d = declarer(real_owner, rn, rd)

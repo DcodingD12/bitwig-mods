@@ -5,8 +5,8 @@
 #
 #   sh tools/translate-mod.sh <mod-folder>        (build-mod.sh calls it when build.json asks for it)
 #
-# Why: only the 6.1.7 jar is installed. The mod is compiled and checked (modkit finish) against the
-# real 6.1.7 jar; then its names are translated with BML's own helper remapper and the INVERSE of
+# Why: the source uses 6.1.7 names. The mod is compiled and checked (modkit finish, see build-mod.sh) in
+# those names; then they are translated with BML's own helper remapper and the INVERSE of
 # BML's official remap <ref>__<installed>. Checks afterwards (all read-only for the BML folder):
 #   1. round trip: translating back with the official remap gives the same code as the 6.1.7 build,
 #   2. the same for the hook targets,
@@ -31,9 +31,14 @@ OFFICIAL="$BML/maps/$INST-map1/remap/${REF}__${INST}.tsv.gz"
 INVERSE="$ROOT/build/${INST}__${REF}.tsv.gz"
 [ -f "$OFFICIAL" ] || { echo "TRANSLATE_ERROR: no remap $OFFICIAL" >&2; exit 1; }
 
-# The inverse remap is made once per remap (it only depends on BML's map and the Bitwig jar).
+NOW="macos-$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$(dirname "$BITWIG_JAR")/../Info.plist" 2>/dev/null || echo unknown)"
+# The inverse remap is made once per remap (it only depends on BML's map and the $INST jar). Its class hierarchy
+# (H rows, needed for inherited members) must be the one of $INST: if a newer Bitwig is installed, it comes from
+# the compile jar, which was made from $INST. The installed jar would silently leave inherited members untranslated.
 if [ ! -f "$INVERSE" ]; then
-  python3 -I "$ROOT/tools/invert_remap.py" "$OFFICIAL" "$BITWIG_JAR" "$INVERSE"
+  HIERARCHY="$BITWIG_JAR"
+  [ "$NOW" = "$INST" ] || HIERARCHY="$ROOT/build/bitwig-compile.jar"
+  BML="$BML" python3 -I "$ROOT/tools/invert_remap.py" "$OFFICIAL" "$HIERARCHY" "$INVERSE"
 fi
 
 T="$WORK/translate"
@@ -50,7 +55,15 @@ python3 -I "$ROOT/tools/translate_hooks.py" "$WORK/hooks.json" "$INVERSE" "$T/ho
 python3 "$ROOT/tools/finish_manifest.py" "$MOD/mod.json" "$T/hooks-ref.json" "$T/mod.json"
 
 # 3. uses.tsv (BML reads it to decide on which versions the mod is available)
-python3 -I "$ROOT/tools/make_uses.py" "$T/helper-ref.jar" "$OFFICIAL" "$BITWIG_JAR" "$T/uses.tsv"
+#    make_uses.py reads the declaring classes from the real jar, so the remap must lead to the INSTALLED Bitwig.
+#    If that is newer than $INST (see tools/finish-remapped.sh), the map pack of the BML in $MAPS_BML is used.
+USES_REMAP="$OFFICIAL"
+if [ "$NOW" != "$INST" ]; then
+  MAPS_BML="${MAPS_BML:-$HOME/Library/Application Support/PatchbayLauncher/installs/BML-0.36.0-dev.17-macos}"
+  USES_REMAP="$MAPS_BML/maps/$NOW-map1/remap/${REF}__${NOW}.tsv.gz"
+  [ -f "$USES_REMAP" ] || { echo "TRANSLATE_ERROR: no remap $USES_REMAP for the installed Bitwig" >&2; exit 1; }
+fi
+python3 -I "$ROOT/tools/make_uses.py" "$T/helper-ref.jar" "$USES_REMAP" "$BITWIG_JAR" "$T/uses.tsv"
 
 # Check 1: round trip of the code
 "$JDK/bin/java" -jar "$REMAPPER" "$T/helper-ref.jar" "$T/helper-back.jar" "$OFFICIAL" "$T/none.tsv" "$T/report-back.txt" "$MOD_ID" >/dev/null
