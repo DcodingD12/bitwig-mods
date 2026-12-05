@@ -37,7 +37,7 @@
 - Probes with a newer Bitwig: `tools/probe-jar.sh` makes `build/bitwig-view-macos-6.1.7.jar` (`tools/view_jar.py`: the
   installed jar renamed back to 6.1.7 names; tests only, never share it). The probes themselves are unchanged. Limit:
   they now check 6.1.10's code under 6.1.7 names.
-- Verified 2026-12-05: all 12 mods build; for the 11 built earlier with the real 6.1.7 jar (copies in `build/ref-6-1-7/`)
+- Verified 2026-12-05: all 12 mods build; for the 11 built earlier with the real 6.1.7 jar
   the released helper.jar code and uses.tsv are identical, mod.json and hooks.json equal apart from list order and
   the modkit version. All Java tests, `python3 -m unittest discover -s tools` (14) and the three probe scripts pass.
 - Name check 2026-12-05 (`check-platforms.sh`): all 12 mods have every name on macOS 6.1.10 (names only; NOT tested in
@@ -50,6 +50,7 @@
 
 - 2026-12-05: READMEs shortened, every mod's patch version raised and released again (same code as the previous
   releases, which were replaced); `out/` holds only the newest ZIPs after a release.
+  `build/` was cleaned: only `bitwig-compile.jar` (irreplaceable) and `bml-maps/` must stay; the rest is regenerated.
 
 ## Mod: track-height-lock (lock the track height)
 
