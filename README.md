@@ -17,19 +17,19 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) that run on [**
 | [**Knob Fine Wheel**](knob-fine-wheel/README.md) | Mouse wheel over a device knob, a plug-in parameter knob, a track volume fader or pan changes the value in small steps. |
 | [**Browser Preview Volume**](browser-preview-volume/README.md) | Right-click the browser's preview volume slider and map it to a MIDI controller knob or fader, like a Bitwig mapping. |
 
-All mods are **pre-releases** (`0.x-dev`), used daily on Bitwig 6.1.7 (macOS). On Windows and Linux they have not been tested in Bitwig; each mod's README has a table with the result of BML's name check per Bitwig version.
+All mods are **pre-releases** (`0.x-dev`), used on Bitwig 6.1.7 (macOS); Zoom to All Clips is new and not tested in Bitwig yet. On Windows and Linux they have not been tested in Bitwig; each mod's README has a table with the result of BML's name check per Bitwig version.
 
 ## Requirements
 
-- Bitwig Studio **6.1.2 – 6.1.7** on **macOS**.
+- Bitwig Studio **6.1.2 – 6.1.7** on **macOS**. **Bitwig 6.1.10:** BML's name check passes for all mods on macOS, but they have **not been tested in Bitwig 6.1.10 yet**; it needs a BML that knows this version (checked with 0.36.0-dev.17). Windows and Linux 6.1.10 are not checked.
 - [Patch Bay](https://github.com/shaboogen-dev/Patchbay) with BML. The mods don't run without it.
 - **Framework: Actions and Menus** (`action-menu-composition-framework`), enabled, for Track Height Lock, Track Spacer, Zoom Toggle, Zoom to All Clips, Pinned Tracks, Mixer: Hide Tracks, Mixer: Master Track Always Visible and Output for New Tracks. Timeline Wheel Zoom, Knob Fine Wheel, Browser Preview Volume and Export: Bypass Master Effects don't need it.
-- Pinned Tracks runs on Bitwig 6.1.4 and 6.1.7 only (a method it needs is missing in older versions).
+- Pinned Tracks needs Bitwig 6.1.4 or newer on the list above: 6.1.4, 6.1.7 or 6.1.10 on macOS (a method it needs is missing in older versions).
 
 ## Installation
 
 1. Install Patch Bay and follow its setup steps.
-2. Download the mod's ZIP from the [Releases page](../../releases). Don't unzip it.
+2. Download the mod's ZIP from the [Releases page](../../releases). Don't unzip it. (Zoom to All Clips has no release yet; build it from source.)
 3. In Patch Bay: **Mods > Add Mod…**, choose the ZIP, enable the mod (and the framework if needed).
 4. Start Bitwig through Patch Bay. Remove an older version of the mod first.
 
@@ -57,6 +57,7 @@ Needs JDK 25, Python 3, Bitwig Studio and BML (paths and internals in [NOTES.md]
 ```sh
 sh tools/build-mod.sh track-spacer          # build one mod -> out/<mod-id>/
 sh tools/test-java.sh track-spacer          # Java tests
+sh tools/probe-layout.sh                    # track-spacer layout and painting with Bitwig's real classes
 sh tools/probe-pinned.sh                    # pinned-tracks building blocks with Bitwig's real classes
 sh tools/probe-master.sh                    # master-strip fader heights with Bitwig's real classes
 python3 -m unittest discover -s tools       # tool tests
@@ -64,9 +65,11 @@ python3 -m unittest discover -s tools       # tool tests
 
 The mods use Bitwig-internal classes and are built against the Bitwig jar on your machine (the compile jar in `build/` is never committed). Zip `out/<mod-id>/` to get an installable mod.
 
+The sources use Bitwig **6.1.7** (macOS) names. With a newer Bitwig installed (6.1.10) the scripts translate through BML's official name maps, but they still need the compile jar `build/bitwig-compile.jar` made earlier from Bitwig 6.1.7: a fresh clone can't be built with 6.1.10 alone.
+
 ## Known limits
 
-- Prototype quality; only used on Bitwig 6.1.7 (macOS).
+- Prototype quality; only used in practice on Bitwig 6.1.7 (macOS).
 - Track Height Lock and Track Spacer are menu-only (no shortcut) and store their tags in the track comment.
 - Bitwig updates can change internal names; BML's map packs may need to catch up first.
 

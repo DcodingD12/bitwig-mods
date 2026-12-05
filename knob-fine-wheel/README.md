@@ -33,6 +33,7 @@ translate it to other versions. Checked offline (names only):
 | 6.0, 6.0.11, 6.1, 6.1.1, 6.1.2, 6.1.3 | name check passed | name check passed | name check passed |
 | 6.1.4 | reference build | name check passed | name check passed |
 | 6.1.7 | tested in Bitwig | name check passed | name check passed |
+| 6.1.10 | name check passed | not checked | not checked |
 
 The name check only shows that every Bitwig name the mod uses exists in that version.
 **Not tested in Bitwig on Windows or Linux.**
