@@ -4,7 +4,7 @@
     "id": "browser-preview-volume",
     "name": "Browser: Preview Volume",
     "area": "Browser",
-    "version": "0.8.1-dev.1",
+    "version": "0.8.2-dev.1",
     "author": "Silent Orbit",
     "description": "Right-click the browser's preview volume slider and map it to a MIDI controller knob or fader.",
     "documentation": "readme"

@@ -232,11 +232,25 @@ final class PreviewVolume {
     }
 
     private static void set(Wrh value, double position) {
-        value.beI(false, true);                             // touch (as Bitwig's manual-mapping knob)
+        // Touch and release (as Bitwig's manual-mapping knob) are only a nicety: in Bitwig 6.1.10 "touch"
+        // throws a NullPointerException for this value, so the value is set even when they fail.
+        boolean touched = false;
+        try {
+            value.beI(false, true);                         // touch
+            touched = true;
+        } catch (Throwable problem) {
+            failed("touching the preview volume failed (value is set anyway)", problem);
+        }
         try {
             ((n2W) value).MgQ(position);                    // set the position 0..1
         } finally {
-            value.Gef(false, true);                         // release
+            if (touched) {
+                try {
+                    value.Gef(false, true);                 // release
+                } catch (Throwable problem) {
+                    failed("releasing the preview volume failed", problem);
+                }
+            }
         }
     }
 

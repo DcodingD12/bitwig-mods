@@ -819,6 +819,8 @@ The official Controller API can't change the UI layout at all -> only possible a
 - 0.8.0 (user wish): the assignment is NOT stored any more (replaces "Stored in `MOD.settings()`" above and the
   restart question): blank after every Bitwig start. Old `midi_cc` / `midi_device` settings are ignored.
 - User test of 0.8.0: everything as wanted.
+- 0.8.2: in Bitwig 6.1.10 the touch call (`Wrh.beI(false,true)`) throws a NullPointerException (`UPl.kr1`), so nothing was set
+  (the CC was learned fine). Touch/release are now optional (try/catch), the value is set anyway. User test 6.1.10 macOS: works.
 - Name check 0.8.0 Windows + Linux (2026-11-28): `tools/check_uses.py` OK (47 names) on 6.0, 6.0.11, 6.1, 6.1.1-6.1.4,
   6.1.7 (map packs of BML 0.36.0-dev.17, same copies as for knob-fine-wheel); macOS the same incl. 6.0.11.
   UNRESOLVED `cPM.FzB` (field) and `nfX.<init>` checked by hand: present in all packs.

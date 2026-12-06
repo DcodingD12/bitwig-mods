@@ -14,4 +14,4 @@ Control the browser's preview volume slider with a knob or fader on your MIDI co
 
 ## Bitwig versions
 
-Tested on 6.1.7 (macOS). Name check only (not tested in Bitwig): macOS 6.0 – 6.1.10, Windows and Linux 6.0 – 6.1.7. On Windows and Linux the mod may not get a controller that Bitwig already uses.
+Tested on 6.1.7 and 6.1.10 (macOS). Name check only (not tested in Bitwig): macOS 6.0 – 6.1.10, Windows and Linux 6.0 – 6.1.7. On Windows and Linux the mod may not get a controller that Bitwig already uses.
