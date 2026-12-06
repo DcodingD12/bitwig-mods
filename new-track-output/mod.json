@@ -4,7 +4,7 @@
     "id": "new-track-output",
     "name": "Arranger: Output for New Tracks",
     "area": "Arranger",
-    "version": "0.2.1-dev.1",
+    "version": "0.3.0-dev.1",
     "author": "Silent Orbit",
     "description": "\"Add Pre-Master\" puts an effect track in front of the master; new tracks go to it, or to any track you choose.",
     "documentation": "readme"

@@ -26,6 +26,10 @@ public final class OutputRuleTest {
         check(OutputRule.effectIndex(3, 2) == 2, "appended effect goes in front of the pre-master");
         check(OutputRule.effectIndex(1, 2) == 1, "earlier position stays");
         check(OutputRule.effectIndex(3, -1) == 3, "no pre-master");
+        check(OutputRule.arrives(true, false, false), "made by the factory");
+        check(OutputRule.arrives(false, false, true), "an import that goes to the master");
+        check(!OutputRule.arrives(false, true, true), "a move");
+        check(!OutputRule.arrives(false, false, false), "a copy with an output of its own");
         System.out.println("OUTPUT_RULE_OK");
     }
 

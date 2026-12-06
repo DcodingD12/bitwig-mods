@@ -1184,3 +1184,22 @@ The official Controller API can't change the UI layout at all -> only possible a
 
 ## Removed: zoom-to-clips
 - Removed on 2026-12-05 at the user's request (never released). Source and findings are in commit 15a5a30.
+
+### Drops, copies, imports (new-track-output 0.3.0-dev.1)
+- Wish: audio dropped into the arranger (from anywhere) gets the Pre-Master as output. Not traced to the end: a file drop
+  runs `HX1` (an `Ofg` clipboard operation) -> `zlu` imports it into a scratch project -> the track arrives in the real
+  project as a clone, so the factory hooks never see it. All insertions end in `GJy.beI(sJU,int)` (callers: `aIM`,
+  `GJy`, `wDt.beI(sJU)`), also copy, paste and duplicate; project loading does not use it (as track-spacer assumes).
+- Hook `new-track-arriving` (ENTRY on `GJy.beI(sJU,int)`): the first time per project all tracks already there are
+  noted as known (weak maps); an unknown `PiT` is an arrival (copy, paste, duplicate, import), moves are not.
+  `new-track-inserted` redirects an arrival only if its output is the master (`top.smz().xx()`), a fresh factory track
+  always. Side effect: a duplicate of a track that goes to the master also goes to the target. Logged as
+  "copied or imported track ..." / "keeps its output (master|other)" to tell what a real drop does.
+- User test of the first version (2026-12-06, log): both drops (browser loop, Rolling Sampler audio) were seen as
+  arrivals but "keeps its output (other)": at insertion the output is not yet the master. Reason (`uZU.beI(CmH)`,
+  `uZU.upb`): a track from another project gets its output cleared on attach (`fm_()` != this project) and is linked
+  to this project's destination later (`uZU.DIi`, deferred `Anf(Runnable)`); a set at insertion time would be undone.
+- Fix: `LaterRedirect` (frame clock `dsB.Gef(doe)` as in zoom-toggle) waits until the output is linked
+  (`mEL() != null`, `fm_()` of this project; at most 90 frames), then `redirect(...)` runs the usual rule. The change
+  is then an Undo step of its own ("Change Routing Destination"), after the drop. Untested in Bitwig.
+

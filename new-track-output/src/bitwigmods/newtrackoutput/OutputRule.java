@@ -50,7 +50,18 @@ public final class OutputRule {
     }
 
     /**
-     * @param fresh     Bitwig has just made this track (not a copy, not a moved or loaded track)
+     * Whether a track that is being put into the project counts as new.
+     *
+     * @param fresh          made by Bitwig's track factory (see the hooks)
+     * @param known          the track was part of the project before (a move, not an arrival)
+     * @param outputIsMaster its output is the default one, the master
+     */
+    public static boolean arrives(boolean fresh, boolean known, boolean outputIsMaster) {
+        return fresh || (!known && outputIsMaster);
+    }
+
+    /**
+     * @param fresh     the track counts as new (see {@link #arrives})
      * @param topLevel  it goes into the project's top level, not into a group
      * @param hasTarget a track is tagged as the target
      * @param isTarget  the new track is the target itself

@@ -10,6 +10,7 @@ import bitwig.obf.dMd; // a menu row for a Bitwig action
 import bitwig.obf.dMt; // a menu
 import bitwig.obf.dom; // a Bitwig action
 import bitwig.obf.dwF; // a widget
+import bitwig.obf.yHf; // an output destination
 import bml.api.Arg;
 import bml.api.At;
 import bml.api.Bml;
@@ -41,6 +42,11 @@ import java.util.function.Supplier;
 public final class NewTrackOutputHooks {
     private static final Bml.Mod MOD = Bml.mod("new-track-output");
     private static final Map<PiT, Boolean> FRESH = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Tracks that were part of a project once (moving them is no arrival). */
+    private static final Map<PiT, Boolean> KNOWN = new WeakHashMap<>();
+    private static final Map<GJy, Boolean> KNOWN_PROJECTS = new WeakHashMap<>();
+    /** Tracks that are being put in and were not known: copies, pastes, imports (a dropped audio file). */
+    private static final Map<PiT, Boolean> ARRIVING = Collections.synchronizedMap(new WeakHashMap<>());
     private static final String ADD_ROW = "beI(LdwF;Ldom;)LdMd;";
     /** The project of the menu being built on this thread (any object of Bitwig's project view). */
     private static final ThreadLocal<Supplier<Object>> PROJECT = new ThreadLocal<>();
@@ -67,25 +73,100 @@ public final class NewTrackOutputHooks {
         return track;
     }
 
+    /** Before a track goes in: the first time per project, note every track that is already there. */
+    @Hook(id = "new-track-arriving", target = GJy.class,
+            method = "beI(Lcom/bitwig/flt/document/core/master/sJU;I)V", at = At.ENTRY)
+    public static void arriving(@This GJy group, @Arg(0) sJU track) {
+        try {
+            GJy top = group.TUb(); // TUb: the project's top-level group
+            if (top == null) {
+                return;
+            }
+            synchronized (KNOWN) {
+                if (KNOWN_PROJECTS.put(top, Boolean.TRUE) == null) {
+                    for (sJU existing : Targets.all(top)) {
+                        know(existing);
+                    }
+                }
+                if (track instanceof PiT channel && KNOWN.put(channel, Boolean.TRUE) == null) {
+                    ARRIVING.put(channel, Boolean.TRUE); // never seen in this project: a copy or an import
+                }
+                know(track); // what is inside a group that comes in is not an arrival either
+            }
+        } catch (Throwable failure) {
+            report(failure);
+        }
+    }
+
+    private static void know(sJU track) {
+        if (track instanceof PiT channel) {
+            KNOWN.put(channel, Boolean.TRUE);
+        }
+        if (track instanceof GJy group) {
+            for (Object child : group.xDy()) { // the group's tracks
+                if (child instanceof sJU inner) {
+                    know(inner);
+                }
+            }
+        }
+    }
+
     @Hook(id = "new-track-inserted", target = GJy.class,
             method = "beI(Lcom/bitwig/flt/document/core/master/sJU;I)V", at = At.BEFORE_RETURN)
     public static void inserted(@This GJy group, @Arg(0) sJU track) {
         try {
-            if (!(track instanceof PiT channel) || FRESH.remove(channel) == null) {
+            if (!(track instanceof PiT channel)) {
                 return;
             }
-            GJy top = track.TUb(); // TUb: the project's top-level group
-            sJU target = top == null ? null : Targets.tagged(top);
-            PiT destination = target == null ? null : Targets.channel(target);
-            if (!OutputRule.redirect(true, group == top, destination != null, target == track)) {
+            boolean fresh = FRESH.remove(channel) != null;
+            boolean arrived = ARRIVING.remove(channel) != null;
+            if (!fresh && !arrived) {
                 return;
             }
-            MOD.log(Targets.send(channel, destination)
-                    ? "new track sent to the tagged track"
-                    : "the new track's output could not be set");
+            if (!fresh && !isLinked(channel)) {
+                // A track from another project (a dropped file): Bitwig has just cleared its output and links it
+                // to the project's own one a moment later. We wait for that.
+                LaterRedirect.add(channel, NewTrackOutputHooks::isLinked, later -> {
+                    try {
+                        redirect(later, false);
+                    } catch (Throwable failure) {
+                        report(failure);
+                    }
+                });
+                return;
+            }
+            redirect(channel, fresh);
         } catch (Throwable failure) {
             report(failure);
         }
+    }
+
+    /** The track has an output of this project (not none, not one that still belongs to another project). */
+    private static boolean isLinked(PiT channel) {
+        yHf output = channel.kWU().mEL(); // kWU: output chooser, mEL: current output
+        return output != null && (output.fm_() == null || output.fm_() == channel.cc_()); // fm_: its project
+    }
+
+    /** Sends a new top-level track to the target if the rules say so. */
+    private static void redirect(PiT channel, boolean fresh) {
+        GJy top = channel.TUb(); // TUb: the project's top-level group
+        sJU target = top == null ? null : Targets.tagged(top);
+        PiT destination = target == null ? null : Targets.channel(target);
+        PiT master = top == null ? null : top.smz(); // the project's master track
+        yHf output = channel.kWU().mEL(); // mEL: current output
+        boolean toMaster = master != null && output == master.xx(); // xx: the channel as an output
+        boolean topLevel = top != null && channel.QJW() == top; // QJW: the group holding the track
+        if (!OutputRule.redirect(OutputRule.arrives(fresh, false, toMaster), topLevel,
+                destination != null, target == channel)) {
+            if (!fresh && destination != null && topLevel) {
+                MOD.log("a copied or imported track keeps its output ("
+                        + (output == null ? "none" : !isLinked(channel) ? "foreign" : toMaster ? "master" : "other") + ")");
+            }
+            return;
+        }
+        MOD.log((fresh ? "new track" : "copied or imported track") + (Targets.send(channel, destination)
+                ? " sent to the tagged track"
+                : ": the output could not be set"));
     }
 
     // ---- new effect and group tracks with a Pre-Master ----

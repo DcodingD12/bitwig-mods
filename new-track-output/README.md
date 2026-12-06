@@ -12,10 +12,12 @@ Needs the mod **Framework: Actions and Menus**, enabled.
 
 ## Good to know
 - Stored as `#premaster` / `#newtracks` in the track comment. Each click is one Undo step.
-- Duplicated or moved tracks and tracks created inside a group keep their output.
+- Audio dropped into the arranger (browser, Finder, plug-ins) and pasted or duplicated tracks that would go to the
+  master also go to the target, as an Undo step of its own after the drop. Tracks with an output of their own,
+  moved tracks and tracks inside a group keep it.
 - Keep sends to the Pre-Master at zero, or you hear tracks twice.
 - Effect tracks made by duplicating or dropping a device may end up behind the Pre-Master.
 
 ## Bitwig versions
 
-Tested on 6.1.7 (macOS). Name check only (not tested in Bitwig): macOS 6.0 – 6.1.10, Windows and Linux 6.0 – 6.1.7.
+Tested on 6.1.10 (macOS). Name check only (not tested in Bitwig): macOS 6.0 – 6.1.10, Windows and Linux 6.0 – 6.1.7.
