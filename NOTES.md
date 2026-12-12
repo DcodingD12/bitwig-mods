@@ -1203,3 +1203,13 @@ The official Controller API can't change the UI layout at all -> only possible a
   (`mEL() != null`, `fm_()` of this project; at most 90 frames), then `redirect(...)` runs the usual rule. The change
   is then an Undo step of its own ("Change Routing Destination"), after the drop. Untested in Bitwig.
 
+
+### Groups (new-track-output 0.3.1-dev.1)
+- Wish: a new group goes to the Pre-Master, grouped tracks to the group's master, a group inside a group to the master of the
+  group above. "Group Tracks" runs `GJy.PJ3(List)` (6.1.7): `edx()` makes the group, `beI(sJU,int)` inserts it (call 1),
+  `MgQ(List,int,boolean,Eoh)` (public final in `wDt`, call 1) moves the tracks in. Bitwig keeps their outputs.
+- Hooks (14 now): `grouping-group-to-premaster` (REPLACE_CALL on the insert; shared helper with `group-track-to-premaster`:
+  top level -> Pre-Master, else -> master of the parent group), `grouping-tracks-to-group-master` (REPLACE_CALL on `MgQ`: Bitwig's
+  move, then every track's channel, or a group's master, is sent to the new group's master; unconditional, also own outputs).
+- First user test used the old install by mistake (the BML `mods/` folder still held 0.3.0); with the right one: works (6.1.10 macOS).
+  Undo is not checked in detail.

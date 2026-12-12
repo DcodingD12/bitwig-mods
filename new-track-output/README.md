@@ -14,7 +14,9 @@ Needs the mod **Framework: Actions and Menus**, enabled.
 - Stored as `#premaster` / `#newtracks` in the track comment. Each click is one Undo step.
 - Audio dropped into the arranger (browser, Finder, plug-ins) and pasted or duplicated tracks that would go to the
   master also go to the target, as an Undo step of its own after the drop. Tracks with an output of their own,
-  moved tracks and tracks inside a group keep it.
+  moved tracks and tracks inside a group keep it (except when you group them, see above).
+- **Groups** (with a Pre-Master): a new group goes to the Pre-Master. When you group tracks (Cmd+G), the tracks go to
+  the new group's master. A new group inside a group goes to the master of the group above.
 - Keep sends to the Pre-Master at zero, or you hear tracks twice.
 - Effect tracks made by duplicating or dropping a device may end up behind the Pre-Master.
 

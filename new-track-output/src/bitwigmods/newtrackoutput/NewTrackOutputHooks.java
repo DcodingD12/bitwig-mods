@@ -9,6 +9,7 @@ import bitwig.obf.dLy; // a menu row
 import bitwig.obf.dMd; // a menu row for a Bitwig action
 import bitwig.obf.dMt; // a menu
 import bitwig.obf.dom; // a Bitwig action
+import bitwig.obf.Eoh; // optional last argument of Bitwig's track moves (unused)
 import bitwig.obf.dwF; // a widget
 import bitwig.obf.yHf; // an output destination
 import bml.api.Arg;
@@ -21,6 +22,7 @@ import com.bitwig.flt.document.core.master.GJy; // a group track (also the proje
 import com.bitwig.flt.document.core.master.sJU; // a track or group track
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
@@ -190,10 +192,49 @@ public final class NewTrackOutputHooks {
             at = At.REPLACE_CALL, callOwner = GJy.class,
             call = "beI(Lcom/bitwig/flt/document/core/master/sJU;I)V", occurrence = 1)
     public static void insertGroup(GJy parent, sJU group, int index) {
+        insertGroupToPremaster(parent, group, index);
+    }
+
+    /** "Group Tracks" (selected tracks into a new group): the new group goes to the Pre-Master as well. */
+    @Hook(id = "grouping-group-to-premaster", target = GJy.class, method = "PJ3(Ljava/util/List;)V",
+            at = At.REPLACE_CALL, callOwner = GJy.class,
+            call = "beI(Lcom/bitwig/flt/document/core/master/sJU;I)V", occurrence = 1)
+    public static void insertGrouping(GJy parent, sJU group, int index) {
+        insertGroupToPremaster(parent, group, index);
+    }
+
+    /** "Group Tracks": what is put into the new group is sent to the group's master (Bitwig keeps its outputs). */
+    @Hook(id = "grouping-tracks-to-group-master", target = GJy.class, method = "PJ3(Ljava/util/List;)V",
+            at = At.REPLACE_CALL, callOwner = GJy.class, call = "MgQ(Ljava/util/List;IZLEoh;)V", occurrence = 1)
+    public static void moveIntoGroup(GJy group, List<?> tracks, int index, boolean flag, Eoh extra) {
+        group.MgQ(tracks, index, flag, extra); // Bitwig's own
+        try {
+            PiT master = Targets.channel(group); // the group's master
+            if (master == null) {
+                return;
+            }
+            for (Object track : tracks) {
+                PiT channel = track instanceof sJU member ? Targets.channel(member) : null;
+                if (channel != null && channel != master && !Targets.send(channel, master)) {
+                    MOD.log("a grouped track could not be sent to the group's master");
+                }
+            }
+        } catch (Throwable failure) {
+            report(failure);
+        }
+    }
+
+    private static void insertGroupToPremaster(GJy parent, sJU group, int index) {
         parent.beI(group, index); // Bitwig's own
         try {
-            if (parent == parent.TUb()) { // groups inside a group keep Bitwig's output
+            if (parent == parent.TUb()) {
                 toPremaster(parent, Targets.channel(group), Targets.premaster(parent));
+            } else { // a group inside a group: its output is the master of the group above
+                PiT inner = Targets.channel(group);
+                PiT outer = Targets.channel(parent);
+                if (inner != null && outer != null && inner != outer && !Targets.send(inner, outer)) {
+                    MOD.log("a new inner group could not be sent to the group above");
+                }
             }
         } catch (Throwable failure) {
             report(failure);
