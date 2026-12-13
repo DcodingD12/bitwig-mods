@@ -1213,3 +1213,12 @@ The official Controller API can't change the UI layout at all -> only possible a
   move, then every track's channel, or a group's master, is sent to the new group's master; unconditional, also own outputs).
 - First user test used the old install by mistake (the BML `mods/` folder still held 0.3.0); with the right one: works (6.1.10 macOS).
   Undo is not checked in detail.
+
+## Mod: meter-colors (own meter colours and dB borders)
+
+- Findings (6.1.7 names, same code in 6.1.10): `aFL.beI(aFL, ofb, muted, clipping)` builds the gradient of one meter
+  channel at every repaint; position = `1 - aFL.sCA(amplitude)`. Bitwig's blends: -16 and -20 dB (+- 0.07).
+  Calls 7-15 of `ofb.beI(double, SZB)` are the stops of the unmuted, unclipped meter.
+- 0.2.0-dev.1: all 9 stops replaced; colours, borders, blend under Settings > Mods. Test `MeterModelTest`.
+  `UNRESOLVED iok.<init>(FFF)V` in the build is the colour constructor (checked in 6.1.10: present).
+  NOT run in Bitwig, offline check not run.

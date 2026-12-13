@@ -13,11 +13,12 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) on [Patch Bay](
 | [**Mixer: Master Track Always Visible**](master-strip/README.md) | The master channel stays at the right edge. |
 | [**Export: Bypass Master Effects**](bypass-master-effects/README.md) | Export without the master track's devices. |
 | [**Output for New Tracks**](new-track-output/README.md) | Route new tracks to a Pre-Master or any track. |
+| [**Mixer: Meter Colors**](meter-colors/README.md) | Own colours and dB borders for the level meters. |
 | [**Knob Fine Wheel**](knob-fine-wheel/README.md) | Fine steps with the mouse wheel on knobs, faders and pan. |
 | [**Browser Preview Volume**](browser-preview-volume/README.md) | Map the preview volume to a MIDI controller. |
 
 All are **pre-releases**, used on **Bitwig 6.1.7 (macOS)**. On **6.1.10** only the name check passed (not tested yet).
-Windows and Linux are untested. Details are in each mod's README.
+Windows and Linux are untested. Meter Colors is not tested in Bitwig yet. Details are in each mod's README.
 
 ## Install
 1. Install Patch Bay.
@@ -25,7 +26,7 @@ Windows and Linux are untested. Details are in each mod's README.
 3. In Patch Bay: **Mods > Add Mod…**, enable the mod. Remove an older version first.
 4. Start Bitwig through Patch Bay.
 
-Some mods also need **Framework: Actions and Menus** (see their README).
+Some mods also need **Framework: Actions and Menus** or **Framework: Settings** (see their README).
 
 ## Build from source
 Needs JDK 25, Python 3, Bitwig and BML (details in [NOTES.md](NOTES.md)).
