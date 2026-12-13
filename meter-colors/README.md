@@ -19,4 +19,4 @@ Muted and clipping meters keep the theme's colours.
 
 ## Bitwig versions
 
-Not tested in Bitwig yet. Name check only: macOS 6.0 – 6.1.10, Windows and Linux 6.0 – 6.1.7.
+Tested on 6.1.10 (macOS). Name check only (not tested in Bitwig): macOS 6.0 – 6.1.7, Windows and Linux 6.0 – 6.1.7.

@@ -1221,4 +1221,4 @@ The official Controller API can't change the UI layout at all -> only possible a
   Calls 7-15 of `ofb.beI(double, SZB)` are the stops of the unmuted, unclipped meter.
 - 0.2.0-dev.1: all 9 stops replaced; colours, borders, blend under Settings > Mods. Test `MeterModelTest`.
   `UNRESOLVED iok.<init>(FFF)V` in the build is the colour constructor (checked in 6.1.10: present).
-  NOT run in Bitwig, offline check not run.
+  2026-12-13: user confirmed it works in Bitwig 6.1.10 (macOS). Offline check not run.

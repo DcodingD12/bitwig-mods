@@ -18,7 +18,7 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) on [Patch Bay](
 | [**Browser Preview Volume**](browser-preview-volume/README.md) | Map the preview volume to a MIDI controller. |
 
 All are **pre-releases**, used on **Bitwig 6.1.7 (macOS)**. On **6.1.10** only the name check passed (not tested yet).
-Windows and Linux are untested. Meter Colors is not tested in Bitwig yet. Details are in each mod's README.
+Windows and Linux are untested. Meter Colors is tested on 6.1.10 (macOS). Details are in each mod's README.
 
 ## Install
 1. Install Patch Bay.
