@@ -21,8 +21,8 @@ its section titles use the same mod names). Search it before changing a hook.
 - ALWAYS check every UNRESOLVED method from make_uses against the map packs (USES_OK ignores them).
 - `build-mod.sh` fails if the repo path contains a space; mod folder names only `a-z 0-9 -`.
 - Read classes from bitwig.jar, never unzip it on macOS (names differ only in case).
-- Never call `CmH.cov()` from a click handler (fatal crash); restore by hand and close the step. (track-height-lock and
-  pinned-tracks still call it in error paths.)
+- Never call `CmH.cov()` from a click handler (fatal crash); restore by hand and close the step.
+  (No mod calls it any more, checked 2026-12-22.)
 - No `getSimpleName()`/reflection in log lines (breaks the round trip). `m32.beI` needs `uB1`-typed values.
 - Patching `bai.Gef` gives ClassFormatError: change the finished widgets instead.
 
