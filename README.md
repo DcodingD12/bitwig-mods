@@ -17,8 +17,9 @@ Small workflow mods for [Bitwig Studio](https://www.bitwig.com/) on [Patch Bay](
 | [**Knob Fine Wheel**](knob-fine-wheel/README.md) | Fine steps with the mouse wheel on knobs, faders and pan. |
 | [**Browser Preview Volume**](browser-preview-volume/README.md) | Map the preview volume to a MIDI controller. |
 
-All are **pre-releases**, used on **Bitwig 6.1.7 (macOS)**. On **6.1.10** only the name check passed (not tested yet).
-Windows and Linux are untested. Meter Colors is tested on 6.1.10 (macOS). Details are in each mod's README.
+All are **pre-releases** for macOS. Meter Colors, Output for New Tracks and Browser Preview Volume are tested on **Bitwig 6.1.10**.
+The other mods were used on **6.1.7**; on 6.1.10 only their name check passed (not tested yet).
+Windows and Linux are untested. Details are in each mod's README.
 
 ## Install
 1. Install Patch Bay.
